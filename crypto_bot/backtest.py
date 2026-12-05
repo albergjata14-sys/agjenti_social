@@ -55,7 +55,8 @@ def backtest(df, cfg, daily=None) -> dict:
                 if sized:
                     cost, qty, margin = sized
                     pos = {"i": i, "side": side, "entry": o[i], "qty": qty, "cost": cost, "margin": margin,
-                           "best": o[i], "sl": sl, "tp": tp, "risk": qty * o[i] * stop_pct / 100}
+                           "best": o[i], "sl": sl, "tp": tp, "risk": qty * o[i] * stop_pct / 100,
+                           "r0": abs(o[i] - sl)}
                     cash -= cost
                     entries_today += 1
         if pos is not None:
@@ -65,14 +66,8 @@ def backtest(df, cfg, daily=None) -> dict:
                 close(i, min(o[i], pos["sl"]) if long else max(o[i], pos["sl"]), "stop-loss")
             elif pos["tp"] and ((h[i] >= pos["tp"]) if long else (l[i] <= pos["tp"])):
                 close(i, max(o[i], pos["tp"]) if long else min(o[i], pos["tp"]), "take-profit")
-            elif cfg.trailing_stop_pct:
-                t = cfg.trailing_stop_pct / 100
-                if long:
-                    pos["best"] = max(pos["best"], h[i])
-                    pos["sl"] = max(pos["sl"], pos["best"] * (1 - t))
-                else:
-                    pos["best"] = min(pos["best"], l[i])
-                    pos["sl"] = min(pos["sl"], pos["best"] * (1 + t))
+            elif cfg.trailing_stop_pct or cfg.breakeven_r or cfg.trail_r:
+                manage_stop(cfg, pos, h[i], l[i])     # njësoj si në portofol dhe në robotin live
         equity.append(cash + (value(c[i]) if pos else 0))
     if pos is not None:
         close(len(s) - 1, c[-1], "fund-testi")
