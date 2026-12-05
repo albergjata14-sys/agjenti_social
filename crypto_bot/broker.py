@@ -48,6 +48,9 @@ class Broker:
         return sum(position_risk(p) for p in self.positions.values())
 
     def equity(self, prices: dict) -> float:
+        if self.live and getattr(self.exchange, "stop_on_order", False):
+            # MT5: kapitali i vërtetë i llogarisë (bilanci + fitimi i hapur), pa marzhin e supozuar me `leverage`.
+            return float(self.exchange.fetch_balance()["total"].get(self.cfg.quote, 0) or 0)
         return self.cash() + sum(self.value(p, prices.get(s, p["entry"])) for s, p in self.positions.items())
 
     def buy(self, symbol: str, price: float, equity: float, stop_pct: float = None, side: int = 1,

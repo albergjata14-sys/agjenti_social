@@ -1570,3 +1570,4 @@ def test_mt5_breakeven_moves_server_stop(tmp_path):
     req = fake.requests[-1]
     assert req["action"] == fake.TRADE_ACTION_SLTP and req["sl"] == pytest.approx(b.positions["BTCUSD"]["entry"])
     assert fake.open, "pozicioni mbetet i hapur në server"
+    assert b.equity({"BTCUSD": 91.0}) == 1000.0     # MT5: kapitali merret nga llogaria (equity), jo nga marzhi i supozuar
