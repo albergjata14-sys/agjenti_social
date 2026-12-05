@@ -21,3 +21,7 @@ crypto_bot_*.log
 .venv/
 venv/
 rezerve_*/
+bots_alerts.jsonl
+.venv-bots/
+bots_paper.json
+bots_paper.json.tmp
