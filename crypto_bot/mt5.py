@@ -166,6 +166,14 @@ class MT5Exchange:
         r = self._send(request)
         return {"id": r.order, "filled": r.volume * size, "average": r.price, "cost": r.volume * size * r.price}
 
+    def set_stop(self, symbol: str, sl: float) -> None:
+        """Zhvendos stop-loss-in në server për pozicionet e robotit në simbol (p.sh. kur kalon te hyrja)."""
+        m, info = self.mt5, self._info(symbol)
+        for p in m.positions_get(symbol=symbol) or []:
+            if p.magic == MAGIC:
+                self._send({"action": m.TRADE_ACTION_SLTP, "symbol": symbol, "position": p.ticket, "magic": MAGIC,
+                            "sl": round(sl, info.digits), "tp": getattr(p, "tp", 0.0) or 0.0})
+
     def _send(self, request):
         r = self.mt5.order_send(request)
         if r is None or r.retcode != self.mt5.TRADE_RETCODE_DONE:

@@ -362,7 +362,7 @@ def test_make_exchange_platforms():
 class FakeMT5:
     """Modul i rremë MetaTrader5 me një simbol BTCUSD (1 lot = 1 BTC, hapi 0.01)."""
     TIMEFRAME_H4, TIMEFRAME_D1 = "H4", "D1"
-    TRADE_ACTION_DEAL, ORDER_TYPE_BUY, ORDER_TYPE_SELL = 1, 0, 1
+    TRADE_ACTION_DEAL, TRADE_ACTION_SLTP, ORDER_TYPE_BUY, ORDER_TYPE_SELL = 1, 6, 0, 1
     ORDER_TIME_GTC, ORDER_FILLING_FOK, ORDER_FILLING_IOC, ORDER_FILLING_RETURN = 0, 0, 1, 2
     TRADE_RETCODE_DONE = 10009
 
@@ -406,7 +406,9 @@ class FakeMT5:
 
     def order_send(self, req):
         self.requests.append(req)
-        if "position" in req:   # mbyllje e një pozicioni ekzistues
+        if req["action"] == self.TRADE_ACTION_SLTP:
+            pass
+        elif "position" in req:   # mbyllje e një pozicioni ekzistues
             self.open = [p for p in self.open if p.ticket != req["position"]]
         else:
             self.open.append(self.NS(ticket=7, volume=req["volume"], magic=req["magic"], type=req["type"]))
@@ -1551,3 +1553,20 @@ def test_telegram_token_cleaning(monkeypatch):
     assert "nuk e njeh" in notify.token_problem(tok)
     monkeypatch.setattr(notify.requests, "get", lambda *a, **k: R(True))
     assert notify.token_problem(tok) == ""
+
+
+def test_mt5_breakeven_moves_server_stop(tmp_path):
+    from crypto_bot.mt5 import MT5Exchange
+
+    fake = FakeMT5(candles(trend(400, 100, 0.002)))
+    ex = MT5Exchange(fake)
+    cfg = Config(exchange="mt5", state_file=str(tmp_path / "mt5.json"), fee_pct=0, allow_short=True,
+                 breakeven_r=2.0, quote="USD", **SIZE)
+    b = Broker(cfg, ex)
+    pos = b.buy("BTCUSD", 100.0, 1000.0, stop_price=104.0, side=-1)
+    assert pos and fake.requests[-1]["sl"] == 104.0
+    assert b.check_exit("BTCUSD", 97.0) is None and len(fake.requests) == 1     # +0.75R: stop-i nuk lëviz
+    assert b.check_exit("BTCUSD", 91.0) is None                                 # +2R: stop-i te hyrja
+    req = fake.requests[-1]
+    assert req["action"] == fake.TRADE_ACTION_SLTP and req["sl"] == pytest.approx(b.positions["BTCUSD"]["entry"])
+    assert fake.open, "pozicioni mbetet i hapur në server"

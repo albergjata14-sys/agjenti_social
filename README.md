@@ -402,6 +402,8 @@ Vendos `"exchange": "mt5"` dhe simbolet me emrat e brokerit (monedha merret nga 
 pa levë (vlera e pozicionit nuk e kalon marzhin e lirë), dhe stop-loss vendoset edhe në serverin e
 brokerit. Në MT5 duhet ndezur butoni Algo Trading. Shembull me urdhra në llogarinë demo:
 `python -m crypto_bot nis --live --exchange mt5 --symbol XAUUSD,BTCUSD --short`. Për skanim përdoren simbolet e Market Watch.
+Në Windows mjafton `start_mt5_demo.bat` (BTCUSD me strategjinë e Fokusit). Kur stop-i kalon te hyrja
+(`breakeven_r`), roboti e zhvendos edhe në serverin e MT5.
 
 Gjendja e verifikimit: MEXC dhe MT5 u provuan me të dhëna reale (analizë dhe backtest). Binance dhe
 Bybit u provuan vetëm me teste të simuluara; dërgimi i urdhrave nuk është provuar ende në asnjë platformë. Provoji së pari në simulim,

@@ -156,4 +156,9 @@ class Broker:
             pos["high"] = pos.pop("best")
             if (pos["high"], pos["sl"]) != before:
                 self.save()
+            if self.live and pos["sl"] != before[1] and hasattr(self.exchange, "set_stop"):
+                try:   # MT5: stop-i i ri vendoset edhe në server, që të mbrojë edhe kur laptopi është i fikur
+                    self.exchange.set_stop(symbol, pos["sl"])
+                except Exception as e:
+                    print(f"Stop-i në server nuk u zhvendos për {symbol}: {e}", flush=True)
         return None
