@@ -159,9 +159,13 @@ class Broker:
             pos["high"] = pos.pop("best")
             if (pos["high"], pos["sl"]) != before:
                 self.save()
-            if self.live and pos["sl"] != before[1] and hasattr(self.exchange, "set_stop"):
-                try:   # MT5: stop-i i ri vendoset edhe në server, që të mbrojë edhe kur laptopi është i fikur
-                    self.exchange.set_stop(symbol, pos["sl"])
-                except Exception as e:
-                    print(f"Stop-i në server nuk u zhvendos për {symbol}: {e}", flush=True)
+        if self.live and hasattr(self.exchange, "set_stop") and pos.get("server_sl") != pos["sl"]:
+            # MT5: stop-i në server ndjek atë të robotit (pas mbushjes së urdhrit dhe kur kalon te hyrja),
+            # që pozicioni të mbrohet njësoj edhe kur laptopi është i fikur.
+            try:
+                self.exchange.set_stop(symbol, pos["sl"])
+                pos["server_sl"] = pos["sl"]
+                self.save()
+            except Exception as e:
+                print(f"Stop-i në server nuk u zhvendos për {symbol}: {e}", flush=True)
         return None

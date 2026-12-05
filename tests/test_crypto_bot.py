@@ -412,7 +412,8 @@ class FakeMT5:
             self.open = [p for p in self.open if p.ticket != req["position"]]
         else:
             self.open.append(self.NS(ticket=7, volume=req["volume"], magic=req["magic"], type=req["type"]))
-        return self.NS(retcode=self.TRADE_RETCODE_DONE, price=req["price"], volume=req["volume"], order=1, comment="")
+        return self.NS(retcode=self.TRADE_RETCODE_DONE, price=req.get("price", 0.0), volume=req.get("volume", 0.0), order=1,
+                       comment="")
 
 
 def test_mt5_adapter(tmp_path):
@@ -1565,7 +1566,9 @@ def test_mt5_breakeven_moves_server_stop(tmp_path):
     b = Broker(cfg, ex)
     pos = b.buy("BTCUSD", 100.0, 1000.0, stop_price=104.0, side=-1)
     assert pos and fake.requests[-1]["sl"] == 104.0
-    assert b.check_exit("BTCUSD", 97.0) is None and len(fake.requests) == 1     # +0.75R: stop-i nuk lëviz
+    assert b.check_exit("BTCUSD", 97.0) is None and fake.requests[-1]["sl"] == 104.0   # stop-i i serverit = i robotit
+    n = len(fake.requests)
+    assert b.check_exit("BTCUSD", 97.5) is None and len(fake.requests) == n     # pa ndryshim: asnjë kërkesë e re
     assert b.check_exit("BTCUSD", 91.0) is None                                 # +2R: stop-i te hyrja
     req = fake.requests[-1]
     assert req["action"] == fake.TRADE_ACTION_SLTP and req["sl"] == pytest.approx(b.positions["BTCUSD"]["entry"])
