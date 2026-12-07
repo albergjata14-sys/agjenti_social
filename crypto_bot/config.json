@@ -72,6 +72,8 @@
   "fee_pct": 0.04,
   "paper_balance": 1000.0,
   "poll_seconds": 60,
+  "record_flow": true,
+  "flow_file": "crypto_bot_flow.jsonl",
   "state_file": "crypto_bot_state.json",
   "log_file": "crypto_bot_decisions.jsonl",
   "predictions_file": "crypto_bot_predictions.jsonl",

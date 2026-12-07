@@ -464,6 +464,14 @@ def run_team_forever(exchange, base_cfg, tournament: bool = True):
     from .lab import review_tournament
 
     today = _dt.now(timezone.utc).strftime("%Y-%m-%d")
+    if base_cfg.focus and base_cfg.record_flow and "mexc" in base_cfg.exchange:
+        try:
+            from . import flow
+
+            flow.start(base_cfg, base_cfg.symbols[0])
+            log(f"Regjistruesi i rrjedhës së parave u nis (çdo minutë te {base_cfg.flow_file}).")
+        except Exception as e:
+            log(f"Regjistruesi i rrjedhës nuk u nis: {e}")
     try:
         while not stop.exists():
             # Raporti i ditës: kur ndërron dita (UTC), përmblidhet dita e kaluar dhe dërgohet si njoftim.

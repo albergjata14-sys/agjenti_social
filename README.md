@@ -470,3 +470,11 @@ vendoset edhe në server. Gjendja ruhet te `crypto_bot_state*.json`.
 ```bash
 python -m pytest tests
 ```
+
+### Regjistrimi i rrjedhës së parave (MEXC)
+
+Kur punon ekipi në Fokus, roboti ruan çdo minutë te `crypto_bot_flow.jsonl`: blerjet dhe shitjet aktive (taker)
+në USDT, tregtitë e mëdha (≥ 100,000 USDT), librin e urdhrave brenda 0.1%, 0.5% dhe 1% nga çmimi, kontratat e
+hapura dhe financimin. MEXC nuk e jep historinë e këtyre të dhënave, prandaj ato mblidhen nga momenti i nisjes.
+Pas disa javësh, `python -m crypto_bot rrjedha` tregon nëse ato paralajmërojnë lëvizjen e çmimit në 15, 30 dhe
+60 minutat e ardhshme. Për ta fikur: `"record_flow": false` te `config.json`.

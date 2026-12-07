@@ -81,6 +81,8 @@ class Config:
     fee_pct: float = 0.1               # komisioni i platformës për çdo urdhër
     paper_balance: float = 1000.0      # kapitali fillestar në modalitetin simulim
     poll_seconds: int = 60
+    record_flow: bool = True           # ekipi regjistron çdo minutë rrjedhën e parave të MEXC (blerje/shitje aktive, libri)
+    flow_file: str = "crypto_bot_flow.jsonl"
     state_file: str = "crypto_bot_state.json"
     log_file: str = "crypto_bot_decisions.jsonl"   # çdo vendim me arsyen ("" = pa regjistër)
     predictions_file: str = "crypto_bot_predictions.jsonl"   # ditari i parashikimeve (komanda `ditar`)

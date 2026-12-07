@@ -89,7 +89,7 @@ def main(argv=None):
         except Exception:
             pass
     p = argparse.ArgumentParser(prog="crypto_bot", description="Robot analize dhe tregtimi për kriptomonedha")
-    p.add_argument("komanda", choices=["analizo", "skano", "backtest", "portofol", "nis", "ditar", "njoftime", "analist", "laboratori", "raport"])
+    p.add_argument("komanda", choices=["analizo", "skano", "backtest", "portofol", "nis", "ditar", "njoftime", "analist", "laboratori", "raport", "rrjedha"])
     p.add_argument("--ekip", action="store_true",
                    help="nis: analisti miraton strategjitë dhe tregtari i luan të gjitha njëkohësisht (simulim)")
     p.add_argument("--pa-turne", action="store_true", help="nis --ekip: pa provën paralele të të gjitha strategjive")
@@ -140,6 +140,9 @@ def main(argv=None):
             raise ValueError("ekipi punon vetëm në simulim; nise pa --live")
         from .bot import run_team_forever
         return run_team_forever(connect(cfg), cfg, tournament=not a.pa_turne)
+    if a.komanda == "rrjedha":
+        from . import flow
+        return print(flow.report(cfg))
     if a.komanda == "raport":
         from . import memory
         from datetime import datetime, timezone

@@ -1574,3 +1574,38 @@ def test_mt5_breakeven_moves_server_stop(tmp_path):
     assert req["action"] == fake.TRADE_ACTION_SLTP and req["sl"] == pytest.approx(b.positions["BTCUSD"]["entry"])
     assert fake.open, "pozicioni mbetet i hapur në server"
     assert b.equity({"BTCUSD": 91.0}) == 1000.0     # MT5: kapitali merret nga llogaria (equity), jo nga marzhi i supozuar
+
+
+def test_flow_minute_and_book(monkeypatch):
+    from crypto_bot import flow, futures
+
+    m = flow.Minute()
+    deals = [{"i": "1", "p": 50000, "v": 100, "T": 1, "t": 1}, {"i": "2", "p": 50000, "v": 30000, "T": 2, "t": 2}]
+    m.add(deals, 0.0001)
+    m.add(deals, 0.0001)                       # të njëjtat tregti nuk numërohen dy herë
+    assert m.trades == 2 and m.buy == pytest.approx(500) and m.sell == pytest.approx(150000)
+    assert m.big_sell == pytest.approx(150000) and m.big_buy == 0
+    monkeypatch.setattr(futures, "contract_size", lambda s: 0.0001)
+    monkeypatch.setattr(futures, "_get", lambda path, **kw: {"bids": [[100.0, 1000, 1], [99.5, 1000, 1]],
+                                                            "asks": [[100.2, 500, 1], [102.0, 500, 1]]})
+    b = flow.book("BTC/USDT")
+    assert b["bid_0.5"] == round(100 * 1000 * 0.0001) and b["ask_0.5"] == round(100.2 * 500 * 0.0001)
+    assert b["bid_1"] == round((100 + 99.5) * 1000 * 0.0001)
+
+
+def test_flow_report(tmp_path):
+    import json
+    from crypto_bot import flow
+
+    cfg = Config(flow_file=str(tmp_path / "f.jsonl"))
+    assert "vetëm 0 minuta" in flow.report(cfg)
+    rng = np.random.default_rng(0)
+    px, rows = 50000.0, []
+    for i in range(2000):
+        delta = rng.normal(0, 1e6)
+        px *= 1 + delta / 1e9 + rng.normal(0, 2e-4)
+        rows.append({"ts": 1_700_000_000 + i * 60, "buy": max(delta, 0) + 1e6, "sell": max(-delta, 0) + 1e6, "big_buy": 0,
+                     "big_sell": 0, "trades": 300, "bid_0.5": 1e8, "ask_0.5": 1e8, "last": px, "oi": 9e4})
+    (tmp_path / "f.jsonl").write_text("\n".join(json.dumps(r) for r in rows), encoding="utf-8")
+    out = flow.report(cfg)
+    assert "15 minutat e ardhshme" in out and "blerje−shitje aktive" in out
