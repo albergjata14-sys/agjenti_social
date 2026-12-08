@@ -1,0 +1,48 @@
+# Plani i radhës (9 dhjetor 2026)
+
+Përmbledhje e asaj që folëm, që të vazhdojmë nga laptopi. Asnjë hap nuk prek para reale.
+
+## 1. Në laptop (Claude në VS Code)
+
+Mesazhi për Claude-in në VS Code:
+
+> Bëj `git pull origin main`. Pastaj mbyll dritaren e ekipit me Ctrl+C dhe nise përsëri me `start_ekipi.bat`.
+> Mos e prek robotin e MT5. Pas 3 minutash më trego nëse skedari `crypto_bot_flow.jsonl` ka rreshta.
+
+Kjo nis regjistrimin e rrjedhës së parave të MEXC (blerje/shitje aktive, libri i urdhrave, kontratat e hapura)
+çdo minutë. Pas 3–4 javësh: `python -m crypto_bot rrjedha` tregon nëse paralajmërojnë lëvizjen.
+
+## 2. Strategjitë e reja për analistin dhe turneun (simulim)
+
+Të provuara në 3 vjet BTC 30m, komision 0.01% për anë (sa MEXC), rrezik 0.5% për tregti:
+
+| | Hyrja | Dalja | Fiton | 3 vjet | Rënia max |
+|---|---|---|---|---|---|
+| **A** | shigjeta 4h Buy/Sell + 30m sapo del nga tërheqja | SL 2×ATR; mbyllje kur shigjeta 1h kthehet kundër, pas +1R | 34% | +67% | 13% |
+| **B** | MA5/10/30/60 të renditura + SAR kthehet + shigjeta 4h | SL 2×ATR; SL ndjek SAR-in 1h pas +2R | 32% | +56% | 10% |
+| **C** | 30m, 1h, 4h, 1D të gjitha Strong Buy/Sell | SL 4×ATR, TP 1R | 59% | +15% | 4% |
+
+"Shigjeta" = vlerësimi si te MEXC (14 mesatare + 11 oshilatorë, nga −1 deri +1).
+
+Për t'u ndërtuar (pas miratimit):
+- shigjeta e MEXC në `strategy.py` për çdo interval (pa parë të ardhmen);
+- strategjitë A, B, C si kandidate te `analyst.py` (FOCUS_CANDIDATES) dhe te laboratori;
+- daljet e reja: mbyllje me sinjalin e kthimit 1h dhe stop që ndjek SAR-in 1h;
+- `fee_pct` i Fokusit nga 0.04 në 0.01 (komisioni i vërtetë i MEXC).
+
+Ekipi aktual dhe roboti i MT5 mbeten siç janë; strategjitë e reja hyjnë në ekip vetëm nëse fitojnë live në turne.
+
+## 3. Çfarë u provua dhe NUK ndihmoi (mos e përsërit)
+
+- TP i afërt (0.5–1R) me komision 0.04%: humbje. Me 0.01% punon vetëm me hyrje të forta (strategjia C).
+- Hyrjet në 5m dhe 1m: pa avantazh.
+- Stop te hyrja pas 1R ose 0.75R në vend të 2R: pa përmirësim.
+- Filtër ADX 4h > 20/25 për tregun anash: heq edhe tregtitë e mira, fitimi bie.
+- SAR 30m si stop ndjekës: shumë i ngushtë.
+
+## 4. Roboti i MT5 (demo) deri tani
+
+- 6 dhjetor: short 0.02 te 43,808 → u mbyll kur u kthye trendi 4h te 45,836: −37 EUR.
+- 8 dhjetor: short 0.05 te 47,357 → arriti +1R (46,183), pastaj BTC u ngjit te 47,800;
+  u mbyll +3.93 EUR sepse SL u zhvendos me dorë te 47,265.
+- Tregu pas rënies 64k → 41k po ecën anash 46–48.5k: ky është terreni ku strategjitë e trendit humbin pak e nga pak.
