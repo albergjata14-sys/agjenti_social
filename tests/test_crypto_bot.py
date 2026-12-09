@@ -1608,7 +1608,17 @@ def test_flow_report(tmp_path):
                      "big_sell": 0, "trades": 300, "bid_0.5": 1e8, "ask_0.5": 1e8, "last": px, "oi": 9e4})
     (tmp_path / "f.jsonl").write_text("\n".join(json.dumps(r) for r in rows), encoding="utf-8")
     out = flow.report(cfg)
-    assert "15 minutat e ardhshme" in out and "blerje−shitje aktive" in out
+    assert "15 minutat e ardhshme" in out and "blerje−shitje aktive" in out and "PËRFUNDIMI" in out
+    # Blerjet e mëdha që paralajmërojnë ngritjen pas 10 minutash duhet të dalin si sinjal në të dyja gjysmat.
+    px, rows, big = 50000.0, [], np.zeros(6000)
+    big[rng.choice(6000, 400, replace=False)] = 1
+    for i in range(6000):
+        px *= 1 + (0.004 if i >= 10 and big[i - 10] else 0) + rng.normal(0, 2e-4)
+        rows.append({"ts": 1_700_000_000 + i * 60, "buy": 1e6, "sell": 1e6, "big_buy": 5e5 * big[i], "big_sell": 0,
+                     "trades": 300, "bid_0.5": 1e8, "ask_0.5": 1e8, "last": px, "oi": 9e4, "funding_pct": 0.01})
+    (tmp_path / "f.jsonl").write_text("\n".join(json.dumps(r) for r in rows), encoding="utf-8")
+    out = flow.report(Config(flow_file=str(tmp_path / "f.jsonl"), fee_pct=0.01))
+    assert "ia vlen të provohet" in out and "tregtitë e mëdha (15 min), 15 min" in out
 
 
 def _half_hour(closes):

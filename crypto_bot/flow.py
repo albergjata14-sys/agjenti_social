@@ -112,29 +112,66 @@ def load(cfg):
     return df
 
 
-def report(cfg, horizons=(15, 30, 60)) -> str:
-    """A paralajmërojnë të dhënat e rrjedhës lëvizjen? Korrelacioni i tyre me ndryshimin e çmimit në minutat
-    PAS regjistrimit, dhe ndryshimi mesatar kur blerjet/shitjet aktive janë shumë më të mëdha se zakonisht."""
+def features(df):
+    """Treguesit e rrjedhës që provohen, për çdo minutë (vetëm me të dhëna deri në atë minutë)."""
+    return {"blerje−shitje aktive (15 min)": df["delta"].rolling(15, min_periods=10).sum(),
+            "tregtitë e mëdha (15 min)": (df["big_buy"] - df["big_sell"]).rolling(15, min_periods=10).sum(),
+            "libri 0.5% (blerës−shitës)": df["book_imb_0.5"],
+            "kontratat e hapura (ndryshimi 60 min)": df["oi"].pct_change(60, fill_method=None),
+            **({"financimi": df["funding_pct"]} if "funding_pct" in df else {})}
+
+
+def report(cfg, horizons=(15, 30, 60), fee_pct: float = None) -> str:
+    """A paralajmërojnë të dhënat e rrjedhës lëvizjen? Për çdo tregues dhe çdo horizont:
+
+    - korrelacioni me ndryshimin e çmimit në minutat PAS regjistrimit;
+    - ndryshimi mesatar kur treguesi është në 10% më të lartat / më të ulëtat (të nxjerra vetëm nga gjysma e
+      parë, pa parë të ardhmen) dhe rezultati i një rregulli të thjeshtë "hyr në drejtimin e tij" pas komisionit,
+      veç e veç në gjysmën e parë dhe të dytë: një sinjal i vërtetë duhet të fitojë në të dyja.
+    """
+    import numpy as np
+    import pandas as pd
+
     df = load(cfg)
     if len(df) < 600:
         return f"Ka vetëm {len(df)} minuta të regjistruara; nevojiten të paktën disa ditë (mirë 3–4 javë)."
+    fee = 2 * (cfg.fee_pct if fee_pct is None else fee_pct)          # hyrje + dalje, në %
     df = df.asfreq("1min")
     px = df["last"].ffill()
-    feats = {"blerje−shitje aktive (15 min)": df["delta"].rolling(15, min_periods=10).sum(),
-             "tregtitë e mëdha (15 min)": (df["big_buy"] - df["big_sell"]).rolling(15, min_periods=10).sum(),
-             "libri 0.5% (blerës−shitës)": df["book_imb_0.5"],
-             "kontratat e hapura (ndryshimi 60 min)": df["oi"].pct_change(60)}
-    lines = [f"Rrjedha e parave: {len(df.dropna(subset=['last']))} minuta, {df.index[0]:%Y-%m-%d} – {df.index[-1]:%Y-%m-%d}"]
+    feats = features(df)
+    mid = df.index[len(df) // 2]
+    lines = [f"Rrjedha e parave: {len(df.dropna(subset=['last']))} minuta, {df.index[0]:%Y-%m-%d} – {df.index[-1]:%Y-%m-%d}",
+             f"Komisioni hyrje+dalje: {fee:.2f}%. Gjysma e parë deri {mid:%Y-%m-%d %H:%M}."]
+    verdicts = []
     for h in horizons:
         fut = (px.shift(-h) / px - 1) * 100
-        lines.append(f"\nNdryshimi i çmimit në {h} minutat e ardhshme:")
+        lines.append(f"\nNdryshimi i çmimit në {h} minutat e ardhshme (mesatarja {fut.mean():+.3f}%):")
         for name, f in feats.items():
             ok = f.notna() & fut.notna()
-            if ok.sum() < 300:
+            if ok.sum() < 300 or f[ok].nunique() < 3:
                 continue
+            first = ok & (df.index < mid)
+            hi_q, lo_q = f[first].quantile(0.9), f[first].quantile(0.1)
             corr = f[ok].corr(fut[ok])
-            hi, lo = f[ok] > f[ok].quantile(0.9), f[ok] < f[ok].quantile(0.1)
-            lines.append(f"  {name:38s} korrelacioni {corr:+.3f} | 10% më të lartat {fut[ok][hi].mean():+.3f}% | "
-                         f"10% më të ulëtat {fut[ok][lo].mean():+.3f}% | mesatarja {fut[ok].mean():+.3f}%")
-    lines.append("\nKorrelacion mbi ±0.05 dhe diferencë e qëndrueshme mes 10%-ve të lartat dhe të ulëtat = sinjal që ia vlen të provohet.")
+            res = []
+            for part in (first, ok & (df.index >= mid)):
+                hi, lo = part & (f > hi_q), part & (f < lo_q)
+                # Hyrje vetëm një herë në `h` minuta (pa mbivendosje), në drejtimin e treguesit.
+                sig = (hi.astype(int) - lo.astype(int)).to_numpy()
+                r, taken, nxt = fut.to_numpy(), [], 0
+                for i in np.flatnonzero(sig):
+                    if i >= nxt:
+                        taken.append(sig[i] * r[i] - fee)
+                        nxt = i + h
+                trades = pd.Series(taken, dtype=float)
+                res.append((fut[hi].mean(), fut[lo].mean(), len(trades), trades.mean() if len(trades) else np.nan))
+            lines.append(f"  {name:38s} korr. {corr:+.3f} | lart {res[0][0]:+.3f}/{res[1][0]:+.3f}% | "
+                         f"poshtë {res[0][1]:+.3f}/{res[1][1]:+.3f}% | rregulli pas komisionit "
+                         f"{res[0][3]:+.3f}% ({res[0][2]}) / {res[1][3]:+.3f}% ({res[1][2]})")
+            if all(r[2] >= 20 and r[3] > 0 for r in res):
+                verdicts.append(f"{name}, {h} min: fiton në të dyja gjysmat ({res[0][3]:+.3f}% dhe {res[1][3]:+.3f}% për tregti)")
+    lines.append("\n(lart/poshtë: ndryshimi mesatar pas 10%-ve më të lartat/ulëtat, gjysma e parë / e dytë; "
+                 "rregulli: fitimi mesatar për tregti pas komisionit dhe numri i tregtive)")
+    lines.append("\nPËRFUNDIMI: " + ("ia vlen të provohet si filtër hyrjeje:\n  - " + "\n  - ".join(verdicts) if verdicts
+                                    else "asnjë tregues nuk fiton pas komisionit në të dyja gjysmat; vazhdo regjistrimin."))
     return "\n".join(lines)
