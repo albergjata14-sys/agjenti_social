@@ -46,3 +46,20 @@ Ekipi aktual dhe roboti i MT5 mbeten siç janë; strategjitë e reja hyjnë në 
 - 8 dhjetor: short 0.05 te 47,357 → arriti +1R (46,183), pastaj BTC u ngjit te 47,800;
   u mbyll +3.93 EUR sepse SL u zhvendos me dorë te 47,265.
 - Tregu pas rënies 64k → 41k po ecën anash 46–48.5k: ky është terreni ku strategjitë e trendit humbin pak e nga pak.
+
+## 5. Idetë nga biseda në chat (9 dhjetor) dhe provat e tyre
+
+Biseda në chat supozonte një robot MQL5; roboti ynë është në Python (`crypto_bot`, lidhet me MT5 me
+`MetaTrader5`), dhe i gjithë kodi dhe historia janë në këtë depo. Idetë e saj: TP te swing low/high-i i
+fundit, mbyllje pas "sweep"-it (çmimi çan low-in e vjetër dhe qiriri mbyllet mbrapsht), trailing stop 1×ATR,
+mbyllje e pjesshme, breakeven pas 1R. Provat në 3 vjet BTC 30m (SL 2×ATR, komision 0.01%, rrezik 0.5%):
+
+| Strategjia | Dalja bazë | TP te swing-u | Mbyllje pas sweep-it | Trailing 1×ATR pas +1R |
+|---|---|---|---|---|
+| A (shigjeta 4h + 30m) | +56% | −10% deri −14% | −14% | +16% |
+| **B (MA + SAR + 4h)** | +27% | +23% deri +24% | +41%, rënia 8.6% | **+54%, fiton 54%, rënia 8.2%, çdo vit plus** |
+| Si roboti aktual (3 trende) | **+116%** | +30% deri +39% | +21% | +42% |
+
+Përfundimi: trailing-u 1×ATR dhe mbyllja pas sweep-it i shkojnë mënyrës MA + SAR (B), por e dobësojnë
+robotin aktual dhe strategjinë A. Mbyllja e pjesshme dhe breakeven pas 1R ishin provuar më parë: pa përmirësim.
+Prandaj B ndërtohet me trailing 1×ATR pas +1R (ose SAR 1h: +56%); A dhe roboti aktual mbeten me daljet e tyre.
