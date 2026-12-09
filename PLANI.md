@@ -50,6 +50,12 @@ Ekipi aktual dhe roboti i MT5 mbeten siç janë; strategjitë e reja hyjnë në 
 
 ## 4. Roboti i MT5 (demo) deri tani
 
+**9 dhjetor, pasdite:** me kërkesën e përdoruesit, MT5 demo kaloi te strategjia A (`--kandidat f_shigjeta30` te
+`start_mt5_demo.bat`), sepse strategjia e vjetër (1D/8h/4h të gjitha në një drejtim) nuk e kapi ngritjen
+44.8k → 49.7k, ndërsa A dha blerje në 03:30 te ~47.35k. Qirinjtë e MT5 kthehen në UTC për shigjetën.
+Komisioni i MT5 mbetet 0.04%. Për t'u kthyer te e vjetra: hiq `--kandidat f_shigjeta30` nga bat-i.
+
+
 - 6 dhjetor: short 0.02 te 43,808 → u mbyll kur u kthye trendi 4h te 45,836: −37 EUR.
 - 8 dhjetor: short 0.05 te 47,357 → arriti +1R (46,183), pastaj BTC u ngjit te 47,800;
   u mbyll +3.93 EUR sepse SL u zhvendos me dorë te 47,265.

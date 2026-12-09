@@ -112,6 +112,7 @@ def main(argv=None):
     p.add_argument("--testnet", action="store_true", help="rrjeti i testimit i platformës (Binance, Bybit)")
     p.add_argument("--timeframe", help="p.sh. 15m, 1h, 4h, 1d")
     p.add_argument("--strategjia", dest="strategy", choices=["breakout", "momentum", "score", "engulf"], help="strategjia")
+    p.add_argument("--kandidat", help="luaj një strategji të analistit me emrin e saj, p.sh. f_shigjeta30")
     p.add_argument("--aktiv", action="store_true",
                    help="mënyra aktive: lart ose poshtë sipas lëvizjes, në gjithë tregun, me këmbim mes monedhave")
     p.add_argument("--fitim", type=float, dest="take_profit_pct", help="take-profit në %% (0 = i fikur)")
@@ -131,6 +132,17 @@ def main(argv=None):
     if a.aktiv:     # mënyra aktive plotëson vetëm ato që nuk janë dhënë shprehimisht
         overrides.update({k: v for k, v in ACTIVE.items() if overrides.get(k) is None})
     cfg = load_config(a.config, **overrides)
+    if a.kandidat:      # p.sh. MT5 demo me strategjinë A: --kandidat f_shigjeta30
+        from dataclasses import replace
+
+        from .analyst import FOCUS_CANDIDATES, STRATEGY_FIELDS
+
+        found = {c["id"]: c for c in FOCUS_CANDIDATES}.get(a.kandidat)
+        if not found:
+            raise ValueError(f"Kandidati '{a.kandidat}' nuk njihet; zgjidh nga: {', '.join(c['id'] for c in FOCUS_CANDIDATES)}")
+        ov = {k: v for k, v in found["overrides"].items() if k in STRATEGY_FIELDS}
+        cfg = replace(cfg, **ov).validate()
+        print(f"Strategjia: {found['name']} ({a.kandidat})", flush=True)
 
     if cfg.exchange == "mt5" and cfg.focus:     # emrat e tregjeve në MetaTrader 5 (XAUUSD, BTCUSD, EURUSD, GBPUSD)
         from .config import MT5_SYMBOLS

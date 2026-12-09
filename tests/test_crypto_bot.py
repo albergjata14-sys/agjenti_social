@@ -361,7 +361,7 @@ def test_make_exchange_platforms():
 
 class FakeMT5:
     """Modul i rremë MetaTrader5 me një simbol BTCUSD (1 lot = 1 BTC, hapi 0.01)."""
-    TIMEFRAME_H4, TIMEFRAME_D1 = "H4", "D1"
+    TIMEFRAME_H4, TIMEFRAME_D1, TIMEFRAME_M30 = "H4", "D1", "M30"
     TRADE_ACTION_DEAL, TRADE_ACTION_SLTP, ORDER_TYPE_BUY, ORDER_TYPE_SELL = 1, 6, 0, 1
     ORDER_TIME_GTC, ORDER_FILLING_FOK, ORDER_FILLING_IOC, ORDER_FILLING_RETURN = 0, 0, 1, 2
     TRADE_RETCODE_DONE = 10009
@@ -1702,3 +1702,24 @@ def test_focus_fee_and_new_candidates():
     assert candidate_config(cfg, ids["f_fuqia30"]).take_profit_r == 1.0
     with pytest.raises(ValueError):
         Config(strategy="shigjeta", gauge_trend_tf="2h").validate()
+
+
+def test_mt5_runs_strategy_a_with_utc_candles(tmp_path, monkeypatch):
+    from crypto_bot import bot
+    from crypto_bot.mt5 import MT5Exchange
+
+    rng = np.random.default_rng(3)
+    closes = 100 * np.exp(np.cumsum(rng.normal(0, 0.004, 3000) + 0.002 * np.sin(np.arange(3000) / 300)))
+    utc = _half_hour(closes)
+    server = utc.copy()
+    server.index = server.index + pd.Timedelta(hours=2)          # MT5 jep kohët në orën e serverit (UTC+2)
+    ex = MT5Exchange(FakeMT5(server))
+    cfg = Config(exchange="mt5", symbols=["BTCUSD"], strategy="shigjeta", timeframe="30m", allow_short=True,
+                 gauge_exit_r=1.0, stop_loss_atr=2.0, data_tz="Etc/GMT-2", quote="USD", candles=500,
+                 state_file=str(tmp_path / "s.json"), log_file="", memory_file="", **SIZE)
+    seen = {}
+    real = bot.analyze
+    monkeypatch.setattr(bot, "analyze", lambda df, c, sym, **kw: seen.setdefault("df", df) is not None and real(df, c, sym, **kw))
+    res = bot.scan(ex, cfg, ["BTCUSD"])
+    assert res and res[0]["gauge_exit"] is not None
+    assert seen["df"].index[-1] == utc.index[-2]                 # qiriri i fundit i mbyllur, në UTC

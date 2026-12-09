@@ -40,7 +40,14 @@ def scan(exchange, cfg, symbols=None) -> list:
     results = []
     for sym in symbols or watchlist(exchange, cfg):
         try:
-            if cfg.strategy in GAUGE_STRATEGIES:    # histori e gjatë (shigjeta ditore): nga disku + qirinjtë e rinj
+            if cfg.strategy in GAUGE_STRATEGIES and hasattr(exchange, "server_tz"):
+                # MT5: kohët e serverit → UTC, që qirinjtë 4h/1D të shigjetës të jenë si te MEXC (00, 04, 08… UTC)
+                from .data import to_frame
+                from .hybrid import to_utc
+
+                tz = cfg.data_tz if cfg.data_tz not in ("auto", "") else exchange.server_tz(sym)
+                df = to_frame(to_utc(exchange.fetch_closed_candles(sym, cfg.timeframe, live_candles(cfg)), tz))
+            elif cfg.strategy in GAUGE_STRATEGIES:    # histori e gjatë (shigjeta ditore): nga disku + qirinjtë e rinj
                 from .cache import candles as cached_candles
 
                 df = cached_candles(exchange, sym, cfg.timeframe, live_candles(cfg))
