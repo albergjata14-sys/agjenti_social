@@ -37,6 +37,18 @@ FOCUS_SPACE = {
             "stop_loss_atr": [1.5, 2.0, 2.5, 3.0, 4.0], "take_profit_r": [0.0, 0.0, 3.0, 5.0], "allow_short": [True, False],
             # Mbrojtja e fitimit: stop-i kalon te hyrja pas kaq R, ose ndjek çmimin kaq R pas majës (0 = jo).
             "breakeven_r": [0.0, 1.0, 1.5, 2.0], "trail_r": [0.0, 0.0, 4.0, 6.0]},
+    # Shigjeta e treguesve (si te MEXC) dhe mesataret + SAR: me 30m peshë më të madhe.
+    "shigjeta": {"timeframe": ["15m", "30m", "30m", "1h"], "gauge_trend_tf": ["1h", "4h", "4h", "1d"],
+                 "gauge_trend_min": [0.0, 0.1, 0.2], "gauge_pullback": [0.2, 0.3, 0.4], "gauge_exit_tf": ["30m", "1h", "4h"],
+                 "gauge_exit_r": [0.0, 1.0, 1.0, 2.0], "stop_loss_atr": [1.5, 2.0, 3.0], "take_profit_r": [0.0, 0.0, 2.0, 3.0],
+                 "breakeven_r": [0.0, 1.0, 2.0],
+                 "allow_short": [True, False]},
+    "masar": {"timeframe": ["15m", "30m", "30m", "1h"], "gauge_trend_tf": ["1h", "4h", "4h", "1d"], "mtf_ema": [20, 50],
+              "stop_loss_atr": [1.5, 2.0, 3.0], "take_profit_r": [0.0, 0.0, 3.0], "trail_atr": [0.0, 1.0, 1.0, 1.5, 2.0], "trail_atr_after_r": [0.5, 1.0, 2.0],
+              "breakeven_r": [0.0, 1.0, 2.0], "allow_short": [True, False]},
+    "fuqia": {"timeframe": ["15m", "30m", "30m", "1h"], "gauge_align": ["30m,1h,4h,1d", "30m,1h,4h", "1h,4h,1d"],
+              "gauge_strong": [0.4, 0.5, 0.6], "stop_loss_atr": [3.0, 4.0], "take_profit_r": [0.5, 1.0, 1.5],
+              "allow_short": [True, False]},
     "momentum": {"timeframe": ["15m", "30m", "1h", "4h", "8h", "1d"], "momentum_days": [1.0, 2.0, 3.0, 5.0, 7.0, 10.0, 14.0, 21.0, 30.0],
                  "momentum_min_pct": [0.0, 0.5, 1.0, 2.0, 5.0], "momentum_ema": [50, 100, 200],
                  "stop_loss_atr": [1.0, 1.5, 2.0, 3.0], "take_profit_r": [0.0, 1.5, 2.0, 3.0],
@@ -75,6 +87,13 @@ def describe(o: dict) -> str:
         core = (f"shumë-intervale EMA{o['mtf_ema']}, {o['mtf_min_align']} në trend, "
                 f"{'tërheqje' if o['mtf_trigger'] == 'pullback' else 'thyerje'} {o['mtf_trigger_ema']}, "
                 f"dalje {'me trendin ' + o['mtf_exit'] if o.get('mtf_exit') else 'vetëm stop/objektiv'}")
+    elif o["strategy"] == "shigjeta":
+        core = (f"shigjeta {o['gauge_trend_tf']} > {o['gauge_trend_min']:g}, tërheqje {o['gauge_pullback']:g}"
+                + (f", del me shigjetën {o['gauge_exit_tf']} pas {o['gauge_exit_r']:g}R" if o.get("gauge_exit_r") else ""))
+    elif o["strategy"] == "masar":
+        core = f"mesataret 5/10/30/60 + SAR, trendi {o['gauge_trend_tf']} EMA{o['mtf_ema']}"
+    elif o["strategy"] == "fuqia":
+        core = f"të gjitha {o['gauge_align']} fort (> {o['gauge_strong']:g})"
     elif o["strategy"] == "momentum":
         core = (f"momentum {o['momentum_days']:g}d, prag {o['momentum_min_pct']:g}%, EMA{o['momentum_ema']}"
                 + (f", trend ditor EMA{o['daily_trend_ema']}" if o.get("momentum_daily_filter") else ""))
@@ -84,6 +103,7 @@ def describe(o: dict) -> str:
     stop = f"stop {o['stop_loss_atr']:g}×ATR" if o.get("stop_loss_atr") else f"stop {o['stop_loss_pct']:g}%"
     stop += f", te hyrja pas {o['breakeven_r']:g}R" if o.get("breakeven_r") else ""
     stop += f", ndjekës {o['trail_r']:g}R" if o.get("trail_r") else ""
+    stop += (f", ndjekës {o['trail_atr']:g}×ATR pas {o.get('trail_atr_after_r', 1.0):g}R" if o.get("trail_atr") else "")
     return f"Evo: {core}, {stop}{tp}, {o['timeframe']}, {side}"
 
 

@@ -471,6 +471,20 @@ vendoset edhe në server. Gjendja ruhet te `crypto_bot_state*.json`.
 python -m pytest tests
 ```
 
+### Shigjeta e treguesve dhe strategjitë A, B, C (Fokus, simulim)
+
+`crypto_bot/gauge.py` llogarit shigjetën si te MEXC/TradingView (14 mesatare + 11 oshilatorë, nga −1 "Shit fort"
+deri +1 "Blej fort") për çdo interval, pa parë të ardhmen, dhe Parabolic SAR. Mbi të ka tri strategji 30m:
+
+- `shigjeta` (A, `f_shigjeta30`): shigjeta 4h jep drejtimin, hyrja kur shigjeta 30m del nga tërheqja; mbyllet kur
+  shigjeta 1h kthehet kundër pasi fitimi ka arritur +1R (`gauge_exit_r`), stop 2×ATR.
+- `masar` (B, `f_masar30`): mesataret 5 > 10 > 30 > 60 + SAR kthehet + trendi 4h; stop-i ndjek fitimin 1×ATR pas
+  +1R (`trail_atr`, `trail_atr_after_r`).
+- `fuqia` (C, `f_fuqia30`): 30m, 1h, 4h dhe 1D të gjitha "fort" në të njëjtin moment; stop 4×ATR, objektiv 1R.
+
+Hyjnë te turneu; në ekip kalojnë vetëm nëse fitojnë live. Komisioni i simulimit Fokus është 0.01% (MEXC); MT5
+llogaritet me të paktën 0.04% (spread-i).
+
 ### Regjistrimi i rrjedhës së parave (MEXC)
 
 Kur punon ekipi në Fokus, roboti ruan çdo minutë te `crypto_bot_flow.jsonl`: blerjet dhe shitjet aktive (taker)

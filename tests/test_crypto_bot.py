@@ -1609,3 +1609,96 @@ def test_flow_report(tmp_path):
     (tmp_path / "f.jsonl").write_text("\n".join(json.dumps(r) for r in rows), encoding="utf-8")
     out = flow.report(cfg)
     assert "15 minutat e ardhshme" in out and "blerje−shitje aktive" in out
+
+
+def _half_hour(closes):
+    df = candles(closes)
+    df.index = pd.date_range("2025-01-01", periods=len(df), freq="30min", tz="UTC")
+    return df
+
+
+def test_gauge_rating_and_no_lookahead():
+    from crypto_bot import gauge
+
+    up = _half_hour(trend(3000, 100, 0.001))
+    down = _half_hour(trend(3000, 100, -0.001))
+    r_up, r_down = gauge.rating(up), gauge.rating(down)
+    assert r_up.between(-1, 1).all() and r_up.iloc[-200:].mean() > 0.3 and r_down.iloc[-200:].mean() < -0.3
+    assert gauge.label(0.6) == "Blej fort" and gauge.label(-0.2) == "Shit" and gauge.label(0.0) == "Neutral"
+    # Shigjeta 4h te një qiri 30m nuk ndryshon kur ndryshon e ardhmja (qiriri 4h njihet vetëm pasi mbyllet).
+    full = gauge.rating_on(up, "4h")
+    cut = 2000
+    future = up.copy()
+    future.iloc[cut + 1:, :4] *= 0.5
+    assert np.allclose(gauge.rating_on(future, "4h").iloc[:cut + 1], full.iloc[:cut + 1])
+    assert np.allclose(gauge.rating_on(up.iloc[:cut + 1], "4h"), full.iloc[:cut + 1])
+    sar = gauge.psar(up)
+    assert set(np.unique(sar[1:])) <= {-1.0, 1.0} and (sar[-1000:] > 0).mean() > (gauge.psar(down)[-1000:] > 0).mean()
+
+
+def test_gauge_strategies_signals_and_backtest():
+    from crypto_bot.backtest import portfolio_backtest
+    from crypto_bot.strategy import warmup
+
+    rng = np.random.default_rng(3)
+    closes = 100 * np.exp(np.cumsum(rng.normal(0, 0.004, 4000) + 0.002 * np.sin(np.arange(4000) / 300)))
+    df = _half_hour(closes)
+    base = Config(timeframe="30m", allow_short=True, stop_loss_atr=2.0, fee_pct=0.01, mtf_ema=20)
+    for strat, extra in [("shigjeta", {"gauge_exit_r": 1.0}), ("masar", {"trail_atr": 1.0}),
+                         ("fuqia", {"gauge_align": "30m,1h,4h", "take_profit_r": 1.0, "stop_loss_atr": 4.0})]:
+        cfg = Config(**{**base.__dict__, "strategy": strat, **extra}).validate()
+        s = signal_frame(df, cfg)
+        assert s["buy"].dtype == bool and s["short"].dtype == bool
+        assert s["buy"].sum() > 0 and s["short"].sum() > 0, strat
+        assert not (s["buy"] & s["short"]).any()
+        if strat == "fuqia":        # vetëm në momentin kur lind gjendja "të gjitha fort", pa dalje me sinjal
+            assert not s["sell"].any() and not (s["buy"] & s["buy"].shift().fillna(False)).any()
+        else:                       # dalja: sinjali i kundërt
+            assert (s["sell"] == s["short"]).all() or not cfg.allow_short
+        assert "gauge_exit" in s if cfg.gauge_exit_r else "gauge_exit" not in s
+        assert warmup(cfg) > 100
+        r = portfolio_backtest({"BTC/USDT": (df, None)}, cfg)
+        assert r["trades"] > 0
+        if strat == "shigjeta":
+            assert any(t["reason"].startswith("shigjeta") for t in r["trade_list"])
+        a = analyze(df, cfg, "BTC/USDT")
+        assert a["signal_reason"] and (a["gauge_exit"] is not None) == bool(cfg.gauge_exit_r)
+
+
+def test_trail_atr_and_gauge_exit():
+    from crypto_bot.gauge import exit_hit
+    from crypto_bot.strategy import manage_stop
+
+    cfg = Config(trail_atr=1.0, trail_atr_after_r=1.0, gauge_exit_r=1.0, gauge_exit_level=0.1)
+    p = {"entry": 100.0, "sl": 98.0, "side": 1, "r0": 2.0, "best": 100.0}
+    manage_stop(cfg, p, 101.5, 100.5, atr=0.5)          # +0.75R: stop-i s'lëviz
+    assert p["sl"] == 98.0
+    manage_stop(cfg, p, 103.0, 102.0, atr=0.5)          # +1.5R: stop-i ndjek 1×ATR pas majës
+    assert p["sl"] == pytest.approx(102.5)
+    manage_stop(cfg, p, 102.6, 102.0, atr=2.0)          # stop-i s'largohet kurrë
+    assert p["sl"] == pytest.approx(102.5)
+    s = {"entry": 100.0, "sl": 102.0, "side": -1, "r0": 2.0, "best": 100.0, "atr": 0.5}
+    manage_stop(cfg, s, 98.5, 97.0)                     # short: ATR nga pozicioni (si në robotin live)
+    assert s["sl"] == pytest.approx(97.5)
+    assert exit_hit(cfg, {"entry": 100.0, "sl": 98.0, "side": 1, "high": 102.5}, -0.2)
+    assert not exit_hit(cfg, {"entry": 100.0, "sl": 98.0, "side": 1, "high": 101.0}, -0.2)    # pa +1R ende
+    assert not exit_hit(cfg, {"entry": 100.0, "sl": 98.0, "side": 1, "high": 102.5}, 0.0)     # shigjeta s'është kundër
+    assert exit_hit(cfg, {"entry": 100.0, "sl": 102.0, "side": -1, "best": 97.0}, 0.3)
+    assert not exit_hit(Config(), {"entry": 100.0, "sl": 98.0, "side": 1, "high": 105.0}, -0.9)
+
+
+def test_focus_fee_and_new_candidates():
+    from crypto_bot.analyst import FOCUS_CANDIDATES, candidate_config
+    from crypto_bot.config import FOCUS
+
+    assert FOCUS["fee_pct"] == 0.01
+    cfg = Config(**{**Config().__dict__, **FOCUS}).validate()
+    ids = {c["id"]: c for c in FOCUS_CANDIDATES}
+    for k in ("f_shigjeta30", "f_masar30", "f_fuqia30"):
+        c = candidate_config(cfg, ids[k])
+        assert c.strategy in ("shigjeta", "masar", "fuqia") and c.timeframe == "30m"
+    assert candidate_config(cfg, ids["f_masar30"]).trail_atr == 1.0
+    assert candidate_config(cfg, ids["f_shigjeta30"]).gauge_exit_r == 1.0
+    assert candidate_config(cfg, ids["f_fuqia30"]).take_profit_r == 1.0
+    with pytest.raises(ValueError):
+        Config(strategy="shigjeta", gauge_trend_tf="2h").validate()

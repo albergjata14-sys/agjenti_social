@@ -147,7 +147,7 @@ class Broker:
         if pos["tp"] and ((price >= pos["tp"]) if long else (price <= pos["tp"])):
             return "take-profit"
         cfg = self.cfg
-        if cfg.trailing_stop_pct or cfg.breakeven_r or cfg.trail_r:
+        if cfg.trailing_stop_pct or cfg.breakeven_r or cfg.trail_r or cfg.trail_atr:
             # Stop-i afrohet kur çmimi ecën në favor: ndjekës në %, kalim te hyrja pas `breakeven_r` × rrezikun,
             # ose ndjekës `trail_r` × rrezikun fillestar. `high` = çmimi më i mirë i arritur.
             from .strategy import manage_stop

@@ -8,7 +8,7 @@ from datetime import datetime, timezone
 
 from . import memory, notify
 from .data import fetch_candles, fetch_daily, spread_pct, top_symbols
-from .strategy import analyze, live_candles
+from .strategy import GAUGE_STRATEGIES, analyze, gauge_exit_hit, live_candles
 
 
 def log(msg: str):
@@ -40,7 +40,12 @@ def scan(exchange, cfg, symbols=None) -> list:
     results = []
     for sym in symbols or watchlist(exchange, cfg):
         try:
-            df = fetch_candles(exchange, sym, cfg.timeframe, live_candles(cfg))
+            if cfg.strategy in GAUGE_STRATEGIES:    # histori e gjatë (shigjeta ditore): nga disku + qirinjtë e rinj
+                from .cache import candles as cached_candles
+
+                df = cached_candles(exchange, sym, cfg.timeframe, live_candles(cfg))
+            else:
+                df = fetch_candles(exchange, sym, cfg.timeframe, live_candles(cfg))
             results.append(analyze(df, cfg, sym, daily=fetch_daily(exchange, sym, cfg, df)))
         except Exception as e:  # një monedhë e dështuar nuk duhet të ndalë skanimin
             if sym not in _skipped:  # njofto vetëm herën e parë, jo në çdo cikël
@@ -160,6 +165,12 @@ def run_cycle(exchange, broker, cfg) -> list:
         pos = broker.positions.get(sym)
         if pos and (a["exit_long"] if pos.get("side", 1) > 0 else a["exit_short"]):
             _sell(broker, cfg, sym, prices[sym], "sinjal: " + a["signal_reason"], actions, a["score"])
+        elif pos and gauge_exit_hit(cfg, pos, a.get("gauge_exit")):
+            _sell(broker, cfg, sym, prices[sym], f"shigjeta {cfg.gauge_exit_tf} u kthye kundër pas fitimit "
+                  f"+{cfg.gauge_exit_r:g}R ({a['gauge_exit']:+.2f})", actions, a["score"])
+        elif pos and cfg.trail_atr and pos.get("atr") != a["indicators"]["atr"]:
+            pos["atr"] = a["indicators"]["atr"]      # ATR i fundit për stop-in ndjekës
+            broker.save()
 
     # 3) Kufiri ditor i humbjes: pasi preket, sot nuk hapen blerje të reja.
     equity = broker.equity(prices)

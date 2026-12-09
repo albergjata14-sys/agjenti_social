@@ -56,6 +56,19 @@ FOCUS_CANDIDATES = [
      "overrides": _mtf("30m", 50, 3, "pullback", "4h", 2.5, 0.0)},
     {"id": "f_mtf1h", "name": "Shumë-intervale 1h: tërheqje, stop 2.5×ATR (provë 3-vjeçare)",
      "overrides": _mtf("1h", 50, 3, "pullback", "8h", 2.5, 0.0)},
+    # Shigjeta e treguesve si te MEXC (Strong Buy/Sell), komisioni real 0.01%. Në 3 vjet BTC 30m (rrezik 0.5%):
+    # A +67% (rënia 13%), B +54% (rënia 8%), C +16% me 59% fitore (rënia 4%).
+    {"id": "f_shigjeta30", "name": "A: shigjeta 4h + tërheqje 30m, del kur shigjeta 1h kthehet pas +1R, stop 2×ATR",
+     "overrides": {"strategy": "shigjeta", "timeframe": "30m", "allow_short": True, "gauge_trend_tf": "4h",
+                   "gauge_trend_min": 0.1, "gauge_pullback": 0.3, "gauge_exit_tf": "1h", "gauge_exit_r": 1.0,
+                   "gauge_exit_level": 0.1, "stop_loss_atr": 2.0, "take_profit_r": 0.0, "breakeven_r": 2.0}},
+    {"id": "f_masar30", "name": "B: mesataret 5/10/30/60 + SAR + trendi 4h, stop ndjekës 1×ATR pas +1R",
+     "overrides": {"strategy": "masar", "timeframe": "30m", "allow_short": True, "gauge_trend_tf": "4h",
+                   "mtf_ema": 50, "stop_loss_atr": 2.0, "take_profit_r": 0.0, "breakeven_r": 2.0,
+                   "trail_atr": 1.0, "trail_atr_after_r": 1.0}},
+    {"id": "f_fuqia30", "name": "C: 30m, 1h, 4h dhe 1D të gjitha Blej/Shit fort, stop 4×ATR, objektiv 1R",
+     "overrides": {"strategy": "fuqia", "timeframe": "30m", "allow_short": True, "gauge_align": "30m,1h,4h,1d",
+                   "gauge_strong": 0.5, "stop_loss_atr": 4.0, "take_profit_r": 1.0, "breakeven_r": 0.0}},
     {"id": "f_momentum14", "name": "Momentum 14 ditë 4h, stop 2×ATR, lart dhe poshtë",
      "overrides": {"strategy": "momentum", "timeframe": "4h", "allow_short": True, "momentum_days": 14.0,
                    "momentum_min_pct": 1.0, "stop_loss_atr": 2.0, "take_profit_r": 0.0}},
@@ -110,7 +123,9 @@ def base_candidates(cfg) -> list:
 STRATEGY_FIELDS = {"strategy", "timeframe", "allow_short", "momentum_days", "take_profit_pct", "stop_loss_pct",
                    "momentum_min_pct", "momentum_ema", "breakout_entry", "breakout_exit", "trend_ema", "daily_trend_ema",
                    "trailing_stop_pct", "momentum_daily_filter", "scan_top_n", "stop_loss_atr", "take_profit_r",
-                   "mtf_ema", "mtf_min_align", "mtf_trigger", "mtf_trigger_ema", "mtf_exit", "breakeven_r", "trail_r"}
+                   "mtf_ema", "mtf_min_align", "mtf_trigger", "mtf_trigger_ema", "mtf_exit", "breakeven_r", "trail_r",
+                   "trail_atr", "trail_atr_after_r", "gauge_trend_tf", "gauge_trend_min", "gauge_pullback",
+                   "gauge_align", "gauge_strong", "gauge_exit_tf", "gauge_exit_r", "gauge_exit_level"}
 
 
 def _evolved(cfg, statuses):

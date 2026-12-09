@@ -123,6 +123,11 @@ def signal_frame(df: pd.DataFrame, cfg, daily=None) -> pd.DataFrame:
 
         for name, val in mtf_signals(s, cfg).items():
             s[name] = val
+    elif cfg.strategy in GAUGE_STRATEGIES:
+        from . import gauge
+
+        for name, val in gauge.signals(s, cfg).items():
+            s[name] = val
     elif cfg.strategy == "momentum":
         # Lëvizja e `momentum_days` ditëve të fundit, në %. Hyrje në drejtimin e saj kur kalon pragun dhe
         # çmimi është në anën e duhur të mesatares; dalje kur lëvizja kthehet në anën tjetër.
@@ -147,6 +152,10 @@ def signal_frame(df: pd.DataFrame, cfg, daily=None) -> pd.DataFrame:
         s["buy"] = s["score"] >= cfg.buy_threshold
         s["sell"] = s["score"] <= cfg.sell_threshold
         s["short"], s["cover"] = s["sell"], s["buy"]
+    if cfg.gauge_exit_r:                # shigjeta e intervalit të daljes (për mbylljen pas +R)
+        from .gauge import rating_on
+
+        s["gauge_exit"] = rating_on(df, cfg.gauge_exit_tf)
     if not cfg.allow_short:
         s["short"] = False
     return s
@@ -159,10 +168,17 @@ def warmup(cfg) -> int:
         from .mtf import warmup_bars
 
         return max(base, warmup_bars(cfg))
+    if cfg.strategy in GAUGE_STRATEGIES:        # disa dhjetëra qirinj të intervalit më të madh që përdoret
+        from .mtf import MINUTES
+
+        tfs = [cfg.gauge_trend_tf] if cfg.strategy != "fuqia" else [x.strip() for x in cfg.gauge_align.split(",") if x.strip()]
+        step = MINUTES.get(cfg.timeframe, 30)
+        n = cfg.mtf_ema if cfg.strategy == "masar" else 40
+        return max(base, int(n * max(MINUTES[tf] for tf in tfs) / step))
     return base
 
 
-def manage_stop(cfg, p: dict, high: float, low: float) -> None:
+def manage_stop(cfg, p: dict, high: float, low: float, atr: float = None) -> None:
     """Përditëson stop-in e një pozicioni pas një qiriri (ose çmimi): stop ndjekës në %, kalim te hyrja pas
     `breakeven_r` × rrezikun, dhe stop ndjekës `trail_r` × rreziku fillestar. Stop-i vetëm afrohet, kurrë s'largohet."""
     side = p.get("side", 1)
@@ -177,10 +193,44 @@ def manage_stop(cfg, p: dict, high: float, low: float) -> None:
         p["sl"] = better(p["sl"], p["entry"])
     if cfg.trail_r:
         p["sl"] = better(p["sl"], p["best"] - side * cfg.trail_r * r0)
+    atr = atr if atr is not None else p.get("atr")
+    if cfg.trail_atr and atr and not np.isnan(atr) and (p["best"] - p["entry"]) * side >= cfg.trail_atr_after_r * r0:
+        p["sl"] = better(p["sl"], p["best"] - side * cfg.trail_atr * atr)    # ndjek fitimin 1×ATR pas çmimit më të mirë
+
+
+GAUGE_STRATEGIES = ("shigjeta", "masar", "fuqia")
+
+
+def gauge_exit_hit(cfg, p: dict, value) -> bool:
+    from .gauge import exit_hit
+
+    return exit_hit(cfg, p, value)
+
+
+def gauge_reason(cfg, signal: str, trend: float) -> str:
+    from .gauge import label
+
+    if cfg.strategy == "shigjeta":
+        head = f"shigjeta {cfg.gauge_trend_tf}: {label(trend)} ({trend:+.2f})"
+        return head + {"BLI": ", shigjeta e qirinjve u tërhoq dhe u rikthye lart",
+                       "SHORT": ", shigjeta e qirinjve u tërhoq dhe u rikthye poshtë",
+                       "SHIT": ": sinjal i kundërt"}.get(signal, ", pritet tërheqja dhe rikthimi")
+    if cfg.strategy == "masar":
+        head = f"trendi {cfg.gauge_trend_tf} " + ("lart" if trend > 0 else "poshtë" if trend < 0 else "i paqartë")
+        return head + {"BLI": ", mesataret 5>10>30>60 dhe SAR u kthye lart",
+                       "SHORT": ", mesataret 5<10<30<60 dhe SAR u kthye poshtë",
+                       "SHIT": ": sinjal i kundërt"}.get(signal, ", pritet radhitja e mesatareve dhe kthimi i SAR")
+    head = f"shigjetat {cfg.gauge_align}: mesatarja {trend:+.2f}"
+    return head + {"BLI": ", të gjitha Blej fort", "SHORT": ", të gjitha Shit fort"}.get(
+        signal, f", duhen të gjitha mbi ±{cfg.gauge_strong:g}")
 
 
 def live_candles(cfg) -> int:
     """Sa qirinj merren në punën e drejtpërdrejtë: strategjia mtf ka nevojë për histori më të gjatë (EMA ditore)."""
+    if cfg.strategy in GAUGE_STRATEGIES:     # shigjeta ditore ka nevojë për ~200 ditë (mesatarja 200)
+        from .mtf import MINUTES
+
+        return max(cfg.candles, warmup(cfg) + 100, int(210 * 1440 / MINUTES.get(cfg.timeframe, 30)))
     return max(cfg.candles, warmup(cfg) + 100) if cfg.strategy == "mtf" else cfg.candles
 
 
@@ -223,6 +273,8 @@ def analyze(df: pd.DataFrame, cfg, symbol: str = "", horizon: int = 12, daily=No
             f"trendi {cfg.mtf_exit} u kthye" if signal == "SHIT" else
             f"{max(up, down)}/{len(mtf)} në një drejtim (duhen {need}, asnjë kundër)" if max(up, down) < need or min(up, down) else
             "trendi është gati, pritet konfirmimi i qiririt"))
+    elif cfg.strategy in GAUGE_STRATEGIES:
+        why = gauge_reason(cfg, signal, float(last["gauge_trend"]))
     elif cfg.strategy == "engulf":
         why = last["engulf_note"] or "pa sinjal"
     elif signal == "SHORT":
@@ -285,6 +337,7 @@ def analyze(df: pd.DataFrame, cfg, symbol: str = "", horizon: int = 12, daily=No
         "momentum": None if momentum is None or np.isnan(momentum) else momentum,
         # Forca e sinjalit për renditje dhe këmbim: lëvizja në drejtimin e hyrjes, ose pikët e treguesve.
         "strength": (abs(momentum) if momentum is not None and not np.isnan(momentum) else abs(score)),
+        "gauge_exit": float(last["gauge_exit"]) if "gauge_exit" in s else None,   # shigjeta e intervalit të daljes
         "exit_long": bool(last["sell"]),      # pozicioni long duhet mbyllur
         "exit_short": bool(last["cover"]),    # pozicioni short duhet mbyllur
         "side": side,

@@ -24,11 +24,14 @@ Të provuara në 3 vjet BTC 30m, komision 0.01% për anë (sa MEXC), rrezik 0.5%
 
 "Shigjeta" = vlerësimi si te MEXC (14 mesatare + 11 oshilatorë, nga −1 deri +1).
 
-Për t'u ndërtuar (pas miratimit):
-- shigjeta e MEXC në `strategy.py` për çdo interval (pa parë të ardhmen);
-- strategjitë A, B, C si kandidate te `analyst.py` (FOCUS_CANDIDATES) dhe te laboratori;
-- daljet e reja: mbyllje me sinjalin e kthimit 1h dhe stop që ndjek SAR-in 1h;
-- `fee_pct` i Fokusit nga 0.04 në 0.01 (komisioni i vërtetë i MEXC).
+**U ndërtuan (9 dhjetor):** `crypto_bot/gauge.py` (shigjeta + SAR), strategjitë `shigjeta` (A), `masar` (B, me
+stop ndjekës 1×ATR pas +1R në vend të SAR 1h) dhe `fuqia` (C), kandidatët `f_shigjeta30`, `f_masar30`, `f_fuqia30`
+te analisti/turneu, familjet e reja te laboratori, `fee_pct` i Fokusit 0.01 (MT5 mbetet 0.04 për spread-in).
+
+Me motorin e robotit (interes i përbërë, stop-i i prekur me hendek mbyllet te hapja e qiririt, jo te niveli):
+A +80% (rënia 16%, 34% fitore), B +33% (rënia 9%, 53% fitore), C +17% (rënia 4%, 59% fitore), 3 vjet 30m.
+B del më poshtë se në kërkim (+54%) sepse kërkimi e mbyllte stop-in ndjekës te niveli edhe kur çmimi hapej përtej
+tij; shifra e robotit është ajo e ndershme (live, stop-i kontrollohet çdo minutë, pra diku mes të dyjave).
 
 Ekipi aktual dhe roboti i MT5 mbeten siç janë; strategjitë e reja hyjnë në ekip vetëm nëse fitojnë live në turne.
 

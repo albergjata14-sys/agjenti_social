@@ -135,6 +135,7 @@ def main(argv=None):
     if cfg.exchange == "mt5" and cfg.focus:     # emrat e tregjeve në MetaTrader 5 (XAUUSD, BTCUSD, EURUSD, GBPUSD)
         from .config import MT5_SYMBOLS
         cfg.symbols = list(dict.fromkeys(MT5_SYMBOLS.get(s, s) for s in cfg.symbols))
+        cfg.fee_pct = max(cfg.fee_pct, 0.04)    # MT5 paguhet me spread (~0.04%), jo me komisionin 0.01% të MEXC
     if a.komanda == "nis" and a.ekip:
         if a.live:
             raise ValueError("ekipi punon vetëm në simulim; nise pa --live")

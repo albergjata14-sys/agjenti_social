@@ -17,7 +17,7 @@ class Config:
     scan_top_n: int = 20               # sa monedha (sipas volumit) të skanohen
     timeframe: str = "4h"
     candles: int = 500
-    strategy: str = "breakout"         # "breakout" (thyerje maje), "momentum", "score" ose "engulf"
+    strategy: str = "breakout"         # "breakout", "momentum", "score", "engulf", "mtf", "shigjeta", "masar", "fuqia"
     # --- strategjia "momentum": hyrje lart ose poshtë sipas forcës së lëvizjes së ditëve të fundit ---
     momentum_days: float = 14.0        # mbi sa ditë matet lëvizja
     momentum_min_pct: float = 5.0      # lëvizja minimale (në %) për të hyrë
@@ -65,6 +65,17 @@ class Config:
     mtf_exit: str = "4h"               # dalje kur kthehet trendi i këtij intervali ("" = vetëm stop/objektiv)
     breakeven_r: float = 0.0           # kur fitimi arrin kaq herë rrezikun (R), stop-i kalon te çmimi i hyrjes (0 = jo)
     trail_r: float = 0.0               # stop ndjekës: kaq herë rreziku fillestar pas çmimit më të mirë (0 = jo)
+    trail_atr: float = 0.0             # stop ndjekës: kaq herë ATR pas çmimit më të mirë (0 = jo) ...
+    trail_atr_after_r: float = 1.0     # ... që nis vetëm pasi fitimi arrin kaq herë rrezikun (R)
+    # --- shigjeta e treguesve (si te MEXC "Strong Buy/Sell"): strategjitë "shigjeta" (A) dhe "fuqia" (C) ---
+    gauge_trend_tf: str = "4h"         # shigjeta: intervali që jep drejtimin
+    gauge_trend_min: float = 0.1       # shigjeta: drejtimi duhet të jetë "Blej" (> kaq) ose "Shit" (< −kaq)
+    gauge_pullback: float = 0.3        # shigjeta: qiriri i kaluar u tërhoq nën −kaq dhe ky u rikthye mbi të
+    gauge_align: str = "30m,1h,4h,1d"  # fuqia: të gjitha këto intervale "Blej fort" / "Shit fort" njëherësh
+    gauge_strong: float = 0.5          # fuqia: pragu i "fort"
+    gauge_exit_tf: str = "1h"          # dalje kur shigjeta e këtij intervali kthehet kundër pozicionit ...
+    gauge_exit_r: float = 0.0          # ... pasi fitimi ka arritur kaq herë rrezikun (0 = kjo dalje e fikur)
+    gauge_exit_level: float = 0.1      # ... dhe shigjeta kalon −kaq (p.sh. "Shit" për një long)
     history_years: float = 3.0         # sa vite histori provon analisti (4h, 1h, 1 ditë; 15 min deri në 1 vit)
     use_mt5_data: bool = True          # merr historinë e XAUUSD/EURUSD/GBPUSD/BTCUSD nga MT5 kur është i hapur
     max_active: int = 4                # sa strategji luan ekipi njëkohësisht (të miratuara + provizore)
@@ -116,8 +127,15 @@ class Config:
     alert_move_pct: float = 5.0        # njofto kur një monedhë lëviz kaq % nga njoftimi i fundit (0 = i fikur)
 
     def validate(self):
-        if self.strategy not in ("breakout", "momentum", "score", "engulf", "mtf"):
-            raise ValueError("strategy duhet të jetë 'breakout', 'momentum', 'score' ose 'engulf'")
+        if self.strategy not in ("breakout", "momentum", "score", "engulf", "mtf", "shigjeta", "masar", "fuqia"):
+            raise ValueError("strategy duhet të jetë breakout, momentum, score, engulf, mtf, shigjeta, masar ose fuqia")
+        tfs = ("15m", "30m", "1h", "4h", "8h", "1d")
+        if (self.gauge_trend_tf not in tfs or self.gauge_exit_tf not in tfs
+                or not all(x.strip() in tfs for x in self.gauge_align.split(",") if x.strip())):
+            raise ValueError(f"intervalet e shigjetës duhet të jenë nga {', '.join(tfs)}")
+        if min(self.trail_atr, self.trail_atr_after_r, self.gauge_exit_r, self.gauge_trend_min, self.gauge_pullback,
+               self.gauge_strong, self.gauge_exit_level) < 0:
+            raise ValueError("rregullimet e shigjetës dhe trail_atr duhet të jenë >= 0")
         if self.alert_move_pct < 0:
             raise ValueError("alert_move_pct duhet të jetë >= 0")
         if self.momentum_days <= 0 or self.momentum_min_pct < 0 or self.momentum_ema < 2 or self.rotate_margin_pct < 0:
@@ -169,7 +187,7 @@ FOCUS_SYMBOLS = ["BTC/USDT"]
 DISPLAY = {"XAU/USDT": "XAUUSD", "BTC/USDT": "BTCUSDT", "BTC/USD": "BTCUSD", "EUR/USDT": "EURUSD", "GBP/USDT": "GBPUSD"}
 MT5_SYMBOLS = {"XAU/USDT": "XAUUSD", "BTC/USD": "BTCUSD", "BTC/USDT": "BTCUSD", "EUR/USDT": "EURUSD", "GBP/USDT": "GBPUSD"}
 FOCUS = {"focus": True, "exchange": "mexc_futures", "symbols": FOCUS_SYMBOLS, "scan_market": False,
-         "market_filter_symbol": "", "fee_pct": 0.04, "leverage": 10.0, "risk_per_trade_pct": 0.5,
+         "market_filter_symbol": "", "fee_pct": 0.01, "leverage": 10.0, "risk_per_trade_pct": 0.5,
          "max_total_risk_pct": 2.0, "position_size_pct": 100.0, "max_open_positions": 1, "stop_loss_atr": 2.5,
          "research_symbols": 1, "strategy": "mtf", "allow_short": True, "timeframe": "15m", "candles": 6000,
          "mtf_ema": 50, "mtf_min_align": 4, "mtf_trigger": "pullback", "mtf_exit": "4h",

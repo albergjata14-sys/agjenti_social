@@ -1,7 +1,7 @@
 """Testimi i strategjisë mbi të dhëna historike me fitim/humbje në përqindje."""
 import numpy as np
 
-from .strategy import (exit_prices, manage_stop, position_risk, position_value, signal_frame, size_position, stop_distance_pct,
+from .strategy import (exit_prices, gauge_exit_hit, manage_stop, position_risk, position_value, signal_frame, size_position, stop_distance_pct,
                        warmup)
 
 
@@ -17,6 +17,7 @@ def backtest(df, cfg, daily=None) -> dict:
     o, h, l, c, buy, sell, short, cover = (s[k].to_numpy() for k in
                                            ["open", "high", "low", "close", "buy", "sell", "short", "cover"])
     sig_stop, sig_target = s["stop_price"].to_numpy(float), s["target_price"].to_numpy(float)
+    gx = s["gauge_exit"].to_numpy(float) if "gauge_exit" in s else None
     days = s.index.strftime("%Y-%m-%d").to_numpy()
     entries_today, today = 0, None
 
@@ -37,6 +38,8 @@ def backtest(df, cfg, daily=None) -> dict:
     for i in range(start_i, len(s)):
         if pos is not None and (sell[i - 1] if pos["side"] > 0 else cover[i - 1]):
             close(i, o[i], "sinjal")
+        elif pos is not None and gx is not None and gauge_exit_hit(cfg, pos, gx[i - 1]):
+            close(i, o[i], f"shigjeta {cfg.gauge_exit_tf}")
         if days[i] != today:
             today, entries_today = days[i], 0
         if (pos is None and (buy[i - 1] or short[i - 1])
@@ -66,8 +69,8 @@ def backtest(df, cfg, daily=None) -> dict:
                 close(i, min(o[i], pos["sl"]) if long else max(o[i], pos["sl"]), "stop-loss")
             elif pos["tp"] and ((h[i] >= pos["tp"]) if long else (l[i] <= pos["tp"])):
                 close(i, max(o[i], pos["tp"]) if long else min(o[i], pos["tp"]), "take-profit")
-            elif cfg.trailing_stop_pct or cfg.breakeven_r or cfg.trail_r:
-                manage_stop(cfg, pos, h[i], l[i])     # njësoj si në portofol dhe në robotin live
+            elif cfg.trailing_stop_pct or cfg.breakeven_r or cfg.trail_r or cfg.trail_atr or cfg.gauge_exit_r:
+                manage_stop(cfg, pos, h[i], l[i], atr[i])     # njësoj si në portofol dhe në robotin live
         equity.append(cash + (value(c[i]) if pos else 0))
     if pos is not None:
         close(len(s) - 1, c[-1], "fund-testi")
@@ -127,6 +130,7 @@ def portfolio_backtest(frames: dict, cfg, market=None) -> dict:
     flag = lambda name: np.column_stack([sig[k][name].fillna(False).to_numpy(bool) for k in syms])
     o, h, l, c, score, atr = (col(n) for n in ["open", "high", "low", "close", "score", "atr"])
     buy, sell, short, cover = (flag(n) for n in ["buy", "sell", "short", "cover"])
+    gx = col("gauge_exit") if cfg.gauge_exit_r else None
     last = pd.DataFrame(c).ffill().to_numpy()      # çmimi i fundit i njohur (qirinj që mungojnë: fundjavë, pushime)
     lean = col("momentum") if cfg.strategy == "momentum" else score     # pozitiv = lart, negativ = poshtë
     up = down = np.ones(len(idx), bool)
@@ -152,6 +156,9 @@ def portfolio_backtest(frames: dict, cfg, market=None) -> dict:
         for j in [j for j, p in pos.items() if (sell[i - 1, j] if p["side"] > 0 else cover[i - 1, j])
                   and not np.isnan(o[i, j])]:
             close(j, i, o[i, j], "sinjal")
+        if gx is not None:          # shigjeta e daljes u kthye kundër pasi fitimi arriti +R
+            for j in [j for j, p in pos.items() if not np.isnan(o[i, j]) and gauge_exit_hit(cfg, p, gx[i - 1, j])]:
+                close(j, i, o[i, j], f"shigjeta {cfg.gauge_exit_tf}")
         wanted = []
         for j in range(len(syms)):
             if j in pos or np.isnan(o[i, j]):
@@ -191,8 +198,8 @@ def portfolio_backtest(frames: dict, cfg, market=None) -> dict:
                 close(j, i, min(o[i, j], p["sl"]) if long else max(o[i, j], p["sl"]), "stop-loss")
             elif p["tp"] and ((h[i, j] >= p["tp"]) if long else (l[i, j] <= p["tp"])):
                 close(j, i, max(o[i, j], p["tp"]) if long else min(o[i, j], p["tp"]), "take-profit")
-            elif cfg.trailing_stop_pct or cfg.breakeven_r or cfg.trail_r:
-                manage_stop(cfg, p, h[i, j], l[i, j])     # stop-i ndjek çmimin (pas qiririt, pa parë të ardhmen)
+            elif cfg.trailing_stop_pct or cfg.breakeven_r or cfg.trail_r or cfg.trail_atr or cfg.gauge_exit_r:
+                manage_stop(cfg, p, h[i, j], l[i, j], atr[i, j])     # stop-i ndjek çmimin (pas qiririt, pa parë të ardhmen)
         equity.append(cash + sum(value(p, last[i, j] if np.isfinite(last[i, j]) else p["entry"]) for j, p in pos.items()))
 
     eq = pd.Series(equity, index=idx[start:])
