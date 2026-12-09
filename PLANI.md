@@ -2,6 +2,11 @@
 
 Përmbledhje e asaj që folëm, që të vazhdojmë nga laptopi. Asnjë hap nuk prek para reale.
 
+## 0. Marrëveshja për laptopin
+
+Kur përdoruesi thotë **"dërgoje në kompjuter"**, mesazhi i dërgohet direkt Claude-it në VS Code (seanca
+"Raportet e robotit kripto", Remote Control) me send_message. Pa këtë fjalë, asgjë nuk dërgohet atje.
+
 ## 1. Në laptop (Claude në VS Code)
 
 Mesazhi për Claude-in në VS Code:
