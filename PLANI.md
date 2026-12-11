@@ -50,6 +50,11 @@ Ekipi aktual dhe roboti i MT5 mbeten siç janë; strategjitë e reja hyjnë në 
 
 ## 4. Roboti i MT5 (demo) deri tani
 
+**11 dhjetor:** MT5 kaloi nga A te `f_mtf30`. A nuk dha asnjë sinjal në 2 ditë (30m s'u tërhoq mbi ±0.3 gjatë
+lëvizjeve të drejtpërdrejta) dhe, më e rëndësishmja, me koston e MT5 (0.04%) A del vetëm +35% (rënia 20%) në 3 vjet,
+ndërsa f_mtf30 +77% (rënia 17%), me ~310 tregti në vend të ~940. A mbetet në turne (MEXC 0.01%).
+A me prag tërheqjeje 0.1 doli +129% me 0.01% (+53% me 0.04%): kandidat për laboratorin, jo ende për MT5.
+
 **9 dhjetor, pasdite:** me kërkesën e përdoruesit, MT5 demo kaloi te strategjia A (`--kandidat f_shigjeta30` te
 `start_mt5_demo.bat`), sepse strategjia e vjetër (1D/8h/4h të gjitha në një drejtim) nuk e kapi ngritjen
 44.8k → 49.7k, ndërsa A dha blerje në 03:30 te ~47.35k. Qirinjtë e MT5 kthehen në UTC për shigjetën.
