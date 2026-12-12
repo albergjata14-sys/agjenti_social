@@ -53,6 +53,9 @@ Ekipi aktual dhe roboti i MT5 mbeten siç janë; strategjitë e reja hyjnë në 
 **11 dhjetor:** MT5 kaloi nga A te `f_mtf30`. A nuk dha asnjë sinjal në 2 ditë (30m s'u tërhoq mbi ±0.3 gjatë
 lëvizjeve të drejtpërdrejta) dhe, më e rëndësishmja, me koston e MT5 (0.04%) A del vetëm +35% (rënia 20%) në 3 vjet,
 ndërsa f_mtf30 +77% (rënia 17%), me ~310 tregti në vend të ~940. A mbetet në turne (MEXC 0.01%).
+12 dhjetor: përdoruesi vendosi ta mbajë f_mtf30 në MT5 si test afatgjatë (pa C, pa ndryshim daljesh). Provat:
+dalje më të shpejta (TP 1–3R, stop ndjekës, stop te hyrja pas 1R) e përkeqësojnë f_mtf30 me koston e MT5; C me 0.04%
+del +16% në 3 vjet, rënia 4%, 60% fitore. Hapi i ardhshëm i përmirësimit: MT5 të ndjekë analistin (pas testit).
 A me prag tërheqjeje 0.1 doli +129% me 0.01% (+53% me 0.04%): kandidat për laboratorin, jo ende për MT5.
 
 **9 dhjetor, pasdite:** me kërkesën e përdoruesit, MT5 demo kaloi te strategjia A (`--kandidat f_shigjeta30` te
