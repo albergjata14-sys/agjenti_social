@@ -76,6 +76,13 @@ Komisioni i MT5 mbetet 0.04%. Për t'u kthyer te e vjetra: hiq `--kandidat f_shi
   u mbyll +3.93 EUR sepse SL u zhvendos me dorë te 47,265.
 - Tregu pas rënies 64k → 41k po ecën anash 46–48.5k: ky është terreni ku strategjitë e trendit humbin pak e nga pak.
 
+## 4b. Për t'u bërë më 14 dhjetor (kërkesë e përdoruesit)
+
+1. **Rilidhje automatike me MT5**: më 13 dhjetor MT5 u përditësua dhe u rindez; roboti përsëriste
+   "Simboli 'BTCUSD' nuk gjendet në MT5" sepse lidhja e vjetër u këput. Roboti të rilidhet vetë
+   (`mt5.initialize` + `symbol_select`) pa u rindezur me dorë.
+2. **Filtri 6 ATR edhe në MT5**: `--kandidat f_mtf30_kufi` te `start_mt5_demo.bat`, duke ruajtur pozicionin e hapur.
+
 ## 5. Idetë nga biseda në chat (9 dhjetor) dhe provat e tyre
 
 Biseda në chat supozonte një robot MQL5; roboti ynë është në Python (`crypto_bot`, lidhet me MT5 me
