@@ -54,6 +54,10 @@ FOCUS_CANDIDATES = [
      "overrides": _mtf("15m", 20, 3, "pullback", "4h", 2.5, 3.0)},
     {"id": "f_mtf30", "name": "Shumë-intervale 30m: tërheqje, stop 2.5×ATR",
      "overrides": _mtf("30m", 50, 3, "pullback", "4h", 2.5, 0.0)},
+    # Si f_mtf30, por pa hyrje kur çmimi është shtrirë > 6 ATR larg vijës së trendit 4h (aty shpesh kthehet).
+    # 3 vjet BTC me koston e MT5 0.04%: +88% (rënia 16%) kundrejt +76% (17%); më mirë në çdo vit.
+    {"id": "f_mtf30_kufi", "name": "Shumë-intervale 30m: tërheqje, pa hyrje > 6 ATR larg trendit 4h",
+     "overrides": {**_mtf("30m", 50, 3, "pullback", "4h", 2.5, 0.0), "mtf_max_gap_atr": 6.0}},
     {"id": "f_mtf1h", "name": "Shumë-intervale 1h: tërheqje, stop 2.5×ATR (provë 3-vjeçare)",
      "overrides": _mtf("1h", 50, 3, "pullback", "8h", 2.5, 0.0)},
     # Shigjeta e treguesve si te MEXC (Strong Buy/Sell), komisioni real 0.01%. Në 3 vjet BTC 30m (rrezik 0.5%):
@@ -123,7 +127,7 @@ def base_candidates(cfg) -> list:
 STRATEGY_FIELDS = {"strategy", "timeframe", "allow_short", "momentum_days", "take_profit_pct", "stop_loss_pct",
                    "momentum_min_pct", "momentum_ema", "breakout_entry", "breakout_exit", "trend_ema", "daily_trend_ema",
                    "trailing_stop_pct", "momentum_daily_filter", "scan_top_n", "stop_loss_atr", "take_profit_r",
-                   "mtf_ema", "mtf_min_align", "mtf_trigger", "mtf_trigger_ema", "mtf_exit", "breakeven_r", "trail_r",
+                   "mtf_ema", "mtf_min_align", "mtf_trigger", "mtf_trigger_ema", "mtf_exit", "mtf_max_gap_atr", "breakeven_r", "trail_r",
                    "trail_atr", "trail_atr_after_r", "gauge_trend_tf", "gauge_trend_min", "gauge_pullback",
                    "gauge_align", "gauge_strong", "gauge_exit_tf", "gauge_exit_r", "gauge_exit_level"}
 

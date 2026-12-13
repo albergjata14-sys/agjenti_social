@@ -1453,6 +1453,21 @@ def test_mtf_trends_follow_the_market_and_never_look_ahead():
     assert list(trends(half, replace_cfg(cfg, timeframe="30m")).columns) == ["t_1d", "t_8h", "t_4h"]
 
 
+def test_mtf_max_gap_skips_overstretched_entries():
+    from crypto_bot.mtf import trends
+
+    cfg = Config(strategy="mtf", timeframe="15m", allow_short=True, mtf_ema=20, mtf_min_align=4)
+    up = _btc15()
+    s = signal_frame(up, cfg)
+    capped = signal_frame(up, replace_cfg(cfg, mtf_max_gap_atr=2.0))
+    gap = (s["close"] - trends(up, cfg).attrs["ema"]["30m"]).abs() / s["atr"]
+    assert not (capped["buy"] & (gap > 2.0)).any()               # asnjë hyrje e shtrirë tepër larg
+    assert (capped["buy"] <= s["buy"]).all() and capped["buy"].sum() < s["buy"].sum()
+    assert capped["buy"].equals(s["buy"] & (gap <= 2.0))
+    with pytest.raises(ValueError):
+        Config(mtf_max_gap_atr=-1).validate()
+
+
 def replace_cfg(cfg, **kw):
     from dataclasses import replace
 

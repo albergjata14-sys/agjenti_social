@@ -57,6 +57,13 @@ ndërsa f_mtf30 +77% (rënia 17%), me ~310 tregti në vend të ~940. A mbetet n�
 dalje më të shpejta (TP 1–3R, stop ndjekës, stop te hyrja pas 1R) e përkeqësojnë f_mtf30 me koston e MT5; C me 0.04%
 del +16% në 3 vjet, rënia 4%, 60% fitore. Hapi i ardhshëm i përmirësimit: MT5 të ndjekë analistin (pas testit).
 A me prag tërheqjeje 0.1 doli +129% me 0.01% (+53% me 0.04%): kandidat për laboratorin, jo ende për MT5.
+**13 dhjetor:** f_mtf30 në MT5 humbi dy herë rresht nga −1R (short 46,744 → stop 47,667; short 47,667 → stop 48,260,
+−44.63 EUR, bilanci 9,891). Roboti punoi sipas rregullave (sinjali përputhet me MEXC). Provat në 3 vjet (kosto 0.04%):
+- hyrje vetëm kur çmimi është *së paku* X ATR larg vijës 4h: pothuajse pa ndryshim (+75% deri +80%), u hoq;
+- **pa hyrje kur çmimi është > 6 ATR larg vijës 4h** (i shtrirë tepër, rrezik kthimi): +88% (rënia 16%) kundrejt
+  +76% (17%), më mirë në çdo vit (2024, 2025, 2026). 8 ATR: +84%; 5 ATR: +80%; 4 ATR e poshtë: shumë më keq.
+  Do ta kishte ndaluar shortin e 11 dhjetorit (7 ATR larg), jo atë të 12 dhjetorit (5.4 ATR).
+  U shtua si kandidat `f_mtf30_kufi` (`mtf_max_gap_atr` = 6) në turne; MT5 mbetet me f_mtf30 derisa ta provojë live.
 
 **9 dhjetor, pasdite:** me kërkesën e përdoruesit, MT5 demo kaloi te strategjia A (`--kandidat f_shigjeta30` te
 `start_mt5_demo.bat`), sepse strategjia e vjetër (1D/8h/4h të gjitha në një drejtim) nuk e kapi ngritjen

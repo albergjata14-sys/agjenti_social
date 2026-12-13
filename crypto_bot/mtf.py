@@ -24,6 +24,7 @@ def trends(df: pd.DataFrame, cfg) -> pd.DataFrame:
     """Për çdo interval: +1 (ngritje), −1 (rënie) ose 0 (i paqartë). Kolonat `t_1d`, `t_8h`, `t_4h`, `t_30m`."""
     c, base = df["close"], bar_minutes(df)
     out = pd.DataFrame(index=df.index)
+    out.attrs["ema"] = {}
     for name, minutes in used_frames(base).items():
         k = max(1, int(round(minutes / base)))
         span = cfg.mtf_ema * k
@@ -31,6 +32,7 @@ def trends(df: pd.DataFrame, cfg) -> pd.DataFrame:
         rising, falling = ema > ema.shift(k), ema < ema.shift(k)
         out[f"t_{name}"] = np.where((c > ema) & rising, 1, np.where((c < ema) & falling, -1, 0))
         out.loc[ema.isna(), f"t_{name}"] = 0
+        out.attrs["ema"][name] = ema
     return out
 
 
@@ -48,6 +50,10 @@ def mtf_signals(s: pd.DataFrame, cfg) -> dict:
     else:                                   # tërheqje: çmimi u kthye te mesatarja e shpejtë dhe u rikthye në trend
         go_up = (l.shift() <= fast.shift()) & (c > fast) & (c > o)
         go_down = (h.shift() >= fast.shift()) & (c < fast) & (c < o)
+    if cfg.mtf_max_gap_atr > 0 and cols:    # çmimi i shtrirë tepër larg vijës së trendit më të shpejtë: rrezik kthimi, pa hyrje
+        fastest = min(cols, key=lambda k: FRAMES[k[2:]])
+        near = (c - t.attrs["ema"][fastest[2:]]).abs() <= cfg.mtf_max_gap_atr * s["atr"]
+        go_up, go_down = go_up & near, go_down & near
     out = {name: t[name] for name in cols}
     out["align"] = up - down
     out["momentum"] = (c / c.shift(max(1, int(round(240 / bar_minutes(s))))) - 1) * 100     # lëvizja 4-orëshe

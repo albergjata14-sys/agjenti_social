@@ -63,6 +63,7 @@ class Config:
     mtf_trigger: str = "pullback"      # hyrja në intervalin e vogël: "pullback" (tërheqje) ose "breakout" (thyerje)
     mtf_trigger_ema: int = 20          # mesatarja e shpejtë / numri i qirinjve të thyerjes
     mtf_exit: str = "4h"               # dalje kur kthehet trendi i këtij intervali ("" = vetëm stop/objektiv)
+    mtf_max_gap_atr: float = 0.0       # pa hyrje kur çmimi është më shumë se kaq ATR larg vijës së trendit më të shpejtë (0 = pa filtër)
     breakeven_r: float = 0.0           # kur fitimi arrin kaq herë rrezikun (R), stop-i kalon te çmimi i hyrjes (0 = jo)
     trail_r: float = 0.0               # stop ndjekës: kaq herë rreziku fillestar pas çmimit më të mirë (0 = jo)
     trail_atr: float = 0.0             # stop ndjekës: kaq herë ATR pas çmimit më të mirë (0 = jo) ...
@@ -148,6 +149,8 @@ class Config:
             raise ValueError("max_trades_per_day, engulf_min_rr dhe engulf_stop_buffer_atr duhet të jenë >= 0")
         if self.take_profit_pct < 0:
             raise ValueError("take_profit_pct duhet të jetë >= 0 (0 = i fikur)")
+        if self.mtf_max_gap_atr < 0:
+            raise ValueError("mtf_max_gap_atr >= 0")
         if self.mtf_ema < 2 or self.mtf_trigger_ema < 2 or self.mtf_min_align < 1:
             raise ValueError("mtf_ema, mtf_trigger_ema >= 2 dhe mtf_min_align >= 1")
         if self.mtf_trigger not in ("pullback", "breakout") or self.mtf_exit not in ("", "30m", "4h", "8h", "1d"):
