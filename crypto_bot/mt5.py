@@ -24,12 +24,40 @@ class MT5Exchange:
                 raise RuntimeError("MetaTrader 5 kërkon Windows me terminalin MT5 të instaluar dhe "
                                    "`pip install MetaTrader5`") from e
         self.mt5 = mt5
-        kwargs = {}
+        self._kwargs = {}
         if os.environ.get("MT5_LOGIN"):
-            kwargs = {"login": int(os.environ["MT5_LOGIN"]), "password": os.environ.get("MT5_PASSWORD", ""),
-                      "server": os.environ.get("MT5_SERVER", "")}
-        if not mt5.initialize(**kwargs):
+            self._kwargs = {"login": int(os.environ["MT5_LOGIN"]), "password": os.environ.get("MT5_PASSWORD", ""),
+                            "server": os.environ.get("MT5_SERVER", "")}
+        if not mt5.initialize(**self._kwargs):
             raise RuntimeError(f"Nuk u lidh dot me terminalin MT5: {mt5.last_error()}")
+        self.reconnects = 0
+
+    def reconnect(self) -> bool:
+        """Rilidhje me terminalin, p.sh. pasi MT5 u përditësua ose u rindez: lidhja e vjetër nuk punon më."""
+        if hasattr(self.mt5, "shutdown"):
+            try:
+                self.mt5.shutdown()
+            except Exception:
+                pass
+        ok = bool(self.mt5.initialize(**self._kwargs))
+        if ok:
+            self.reconnects += 1
+            print(f"MT5: u rilidh me terminalin (herë e {self.reconnects})", flush=True)
+        return ok
+
+    def _retry(self, call):
+        """Thërret `call()`; nëse MT5 kthen None (lidhje e këputur), rilidhet një herë dhe provon sërish."""
+        out = call()
+        if out is None and self.reconnect():
+            out = call()
+        return out
+
+    def _positions(self, symbol: str) -> list:
+        """Pozicionet në simbol. None nga MT5 do të thotë lidhje e këputur, jo "pa pozicione": gabim, jo listë bosh."""
+        out = self._retry(lambda: self.mt5.positions_get(symbol=symbol))
+        if out is None:
+            raise RuntimeError(f"MT5 nuk ktheu pozicionet për {symbol}: {self.mt5.last_error()}")
+        return list(out)
 
     # --- të dhënat e tregut -------------------------------------------------
     def parse_timeframe(self, timeframe: str) -> int:
@@ -42,6 +70,12 @@ class MT5Exchange:
 
     def _info(self, symbol: str):
         info = self.mt5.symbol_info(symbol)
+        if info is None:                    # mungon te Market Watch ose lidhja u këput (MT5 u rindez)
+            self.mt5.symbol_select(symbol, True)
+            info = self.mt5.symbol_info(symbol)
+        if info is None and self.reconnect():
+            self.mt5.symbol_select(symbol, True)
+            info = self.mt5.symbol_info(symbol)
         if info is None:
             raise ValueError(f"Simboli '{symbol}' nuk gjendet në MT5 (kontrollo emrin te Market Watch)")
         if not info.visible:
@@ -54,7 +88,7 @@ class MT5Exchange:
             raise ValueError(f"Intervali '{timeframe}' nuk mbështetet në MT5")
         self._info(symbol)
         tf = getattr(self.mt5, "TIMEFRAME_" + TIMEFRAMES[timeframe])
-        rates = self.mt5.copy_rates_from_pos(symbol, tf, 1 if closed_only else 0, limit)
+        rates = self._retry(lambda: self.mt5.copy_rates_from_pos(symbol, tf, 1 if closed_only else 0, limit))
         if rates is None or len(rates) == 0:
             raise RuntimeError(f"MT5 nuk ktheu qirinj për {symbol}: {self.mt5.last_error()}")
         return [[int(r["time"]) * 1000, float(r["open"]), float(r["high"]), float(r["low"]), float(r["close"]),
@@ -62,7 +96,7 @@ class MT5Exchange:
 
     def fetch_ticker(self, symbol: str) -> dict:
         self._info(symbol)
-        t = self.mt5.symbol_info_tick(symbol)
+        t = self._retry(lambda: self.mt5.symbol_info_tick(symbol))
         if t is None:
             raise RuntimeError(f"MT5 nuk ka çmim për {symbol}")
         return {"symbol": symbol, "bid": t.bid, "ask": t.ask, "last": t.last or (t.bid + t.ask) / 2}
@@ -86,7 +120,7 @@ class MT5Exchange:
         në të njëjtat data me orën e Mbretërisë së Bashkuar. Nëse tregu është i mbyllur (çmim i vjetër),
         supozohet kjo zonë. Mund të vendoset me dorë me `data_tz` te konfigurimi.
         """
-        offset = round((self.mt5.symbol_info_tick(symbol).time - time.time()) / 3600)
+        offset = round((self._retry(lambda: self.mt5.symbol_info_tick(symbol)).time - time.time()) / 3600)
         if offset == 0:
             return "UTC"
         if offset in (2, 3) or abs(offset) > 14:
@@ -95,7 +129,7 @@ class MT5Exchange:
 
     # --- llogaria dhe urdhrat -----------------------------------------------
     def account_currency(self) -> str:
-        a = self.mt5.account_info()
+        a = self._retry(self.mt5.account_info)
         if a is None:
             raise RuntimeError("MT5 nuk është i kyçur në asnjë llogari (hap terminalin dhe kyçu)")
         return a.currency
@@ -105,7 +139,7 @@ class MT5Exchange:
         return f"{a.login} në {a.server} ({'DEMO' if a.trade_mode == 0 else 'REALE'}), bilanci {a.balance:.2f} {a.currency}"
 
     def fetch_balance(self) -> dict:
-        a = self.mt5.account_info()
+        a = self._retry(self.mt5.account_info)
         if a is None:
             raise RuntimeError(f"MT5 nuk ktheu llogarinë: {self.mt5.last_error()}")
         return {"free": {a.currency: a.margin_free}, "total": {a.currency: a.equity}}
@@ -142,7 +176,7 @@ class MT5Exchange:
                    "comment": "crypto_bot", "type_time": m.ORDER_TIME_GTC, "type_filling": self._filling(info)}
         size = info.trade_contract_size
         if params.get("reduceOnly"):
-            mine = [p for p in (m.positions_get(symbol=symbol) or []) if p.magic == MAGIC]
+            mine = [p for p in self._positions(symbol) if p.magic == MAGIC]
             if not mine:  # pozicionin e ka mbyllur tashmë stop-i në server
                 px = tick.bid if side == "sell" else tick.ask
                 return {"id": None, "filled": amount, "average": px, "cost": amount * px}
@@ -169,7 +203,7 @@ class MT5Exchange:
     def set_stop(self, symbol: str, sl: float) -> None:
         """Zhvendos stop-loss-in në server për pozicionet e robotit në simbol (p.sh. kur kalon te hyrja)."""
         m, info = self.mt5, self._info(symbol)
-        for p in m.positions_get(symbol=symbol) or []:
+        for p in self._positions(symbol):
             if p.magic == MAGIC:
                 self._send({"action": m.TRADE_ACTION_SLTP, "symbol": symbol, "position": p.ticket, "magic": MAGIC,
                             "sl": round(sl, info.digits), "tp": getattr(p, "tp", 0.0) or 0.0})

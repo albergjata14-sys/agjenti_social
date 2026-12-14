@@ -459,6 +459,54 @@ def test_mt5_adapter(tmp_path):
                   ex).buy("BTCUSD", 100.0, 1000.0) is None
 
 
+def test_mt5_reconnects_after_terminal_restart(tmp_path):
+    from crypto_bot.mt5 import MT5Exchange
+
+    class Restarted(FakeMT5):
+        """Pas rindezjes së terminalit lidhja e vjetër kthen None derisa të thirret initialize()."""
+        def __init__(self, df):
+            super().__init__(df)
+            self.alive, self.inits = True, 0
+
+        def initialize(self, **kw):
+            self.inits += 1
+            self.alive = True
+            return True
+
+        def shutdown(self):
+            self.alive = False
+
+        def symbol_info(self, symbol):
+            return super().symbol_info(symbol) if self.alive else None
+
+        def account_info(self):
+            return super().account_info() if self.alive else None
+
+        def positions_get(self, symbol=None):
+            return super().positions_get(symbol) if self.alive else None
+
+        def copy_rates_from_pos(self, *a):
+            return super().copy_rates_from_pos(*a) if self.alive else None
+
+    fake = Restarted(candles(trend(400, 100, 0.002)))
+    ex = MT5Exchange(fake)
+    fake.alive = False                                            # MT5 u përditësua dhe u rindez
+    assert len(fetch_candles(ex, "BTCUSD", "4h", 50)) == 50 and ex.reconnects == 1
+    fake.alive = False
+    assert ex.fetch_balance()["total"]["USD"] == 1000.0 and ex.reconnects == 2
+    # Me lidhje të këputur, "pa pozicione" nuk merret si mbyllje nga stop-i: rilidhet dhe mbyll pozicionin e vërtetë.
+    b = Broker(Config(exchange="mt5", quote="USD", state_file=str(tmp_path / "s.json"), fee_pct=0, **SIZE), ex)
+    assert b.buy("BTCUSD", 100.0, 1000.0)
+    fake.alive = False
+    b.sell("BTCUSD", 110.0, "sinjal")
+    assert "position" in fake.requests[-1] and not fake.open and ex.reconnects == 3
+    # Nëse terminali s'kthehet fare, gabimi del qartë dhe cikli e riprovon më vonë.
+    fake.initialize = lambda **kw: False
+    fake.alive = False
+    with pytest.raises(ValueError):
+        ex.fetch_ticker("BTCUSD")
+
+
 def test_prediction_journal(tmp_path):
     from datetime import timedelta
 
