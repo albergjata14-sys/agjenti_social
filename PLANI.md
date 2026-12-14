@@ -106,6 +106,13 @@ në testet historike, te roboti live dhe në MT5 (mbyllje e pjesshme e vëllimit
 Kërkon që Fokus/MT5 të luajë më shumë se një simbol (ETHUSD në MT5) – hapi i radhës i mundshëm.
 Kufiri ditor ekziston tashmë: `max_daily_loss_pct` 5% dhe `max_consecutive_losses` 3.
 
+## 4d. Rregulli 4R → stop te +2R (kërkesë e përdoruesit, për t'u ndërtuar)
+
+Kur tregtia arrin +4R, stop-i kalon te +2R (fitim i kyçur). 3 vjet f_mtf30_kufi, kosto 0.04%: +96% (rënia 10%)
+kundrejt +87% (11%) si tani; shkallë 4R→2R, 6R→4R, 8R→6R: +93%; mbyllja e ½ te 4R: +49% (jo).
+Hapi: shto si opsion (p.sh. `lock_steps` [[4, 2]]) te manage_stop + stop-i në server, provo si kandidat në turne,
+pastaj në MT5. 15 dhjetor: përdoruesi e mbron me dorë shortin 0.07 @47,808.57 (SL te hyrja, do ta ulë te ~+20 EUR).
+
 ## 5. Idetë nga biseda në chat (9 dhjetor) dhe provat e tyre
 
 Biseda në chat supozonte një robot MQL5; roboti ynë është në Python (`crypto_bot`, lidhet me MT5 me
