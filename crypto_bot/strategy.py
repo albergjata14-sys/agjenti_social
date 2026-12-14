@@ -198,6 +198,40 @@ def manage_stop(cfg, p: dict, high: float, low: float, atr: float = None) -> Non
         p["sl"] = better(p["sl"], p["best"] - side * cfg.trail_atr * atr)    # ndjek fitimin 1×ATR pas çmimit më të mirë
 
 
+def tp_hits(cfg, p: dict, high: float, low: float, open_: float = None) -> list:
+    """TP-të e shumëfishta (`tp_levels`) që preken në këtë qiri/çmim. Kthen [(sasia që mbyllet, çmimi, emri)].
+
+    Pjesët janë të sasisë fillestare (`qty0`); TP-ja e fundit (sasia `inf`) mbyll gjithçka kur shuma e pjesëve është 1.
+    Pas TP-së së parë stop-i kalon te hyrja (tregtia s'mund të dalë më me humbje). Hapja përtej TP-së mbushet te hapja.
+    """
+    levels = cfg.tp_levels
+    if not levels:
+        return []
+    side, done = p.get("side", 1), p.get("tp_done", 0)
+    r0 = p.get("r0") or abs(p["entry"] - p["sl"])
+    qty0 = p.setdefault("qty0", p["qty"])
+    if not r0:
+        return []
+    p["r0"] = r0                    # rreziku fillestar mbahet: pas TP1 stop-i është te hyrja
+    left, out, cum = p["qty"], [], sum(f for _, f in levels[:done])
+    for k in range(done, len(levels)):
+        r, frac = levels[k]
+        price = p["entry"] + side * r * r0
+        if not ((high >= price) if side > 0 else (low <= price)):
+            break
+        if open_ is not None and ((open_ > price) if side > 0 else (open_ < price)):
+            price = open_
+        cum += frac
+        keep = 0.0 if cum >= 0.9999 else qty0 * (1 - cum)
+        q = float("inf") if not keep else max(left - keep, 0.0)     # inf = mbyll gjithçka që ka mbetur
+        out.append((q, price, f"TP{k + 1} ({r:g}R)"))
+        left -= q
+        p["tp_done"] = k + 1
+    if out:
+        p["sl"] = max(p["sl"], p["entry"]) if side > 0 else min(p["sl"], p["entry"])
+    return out
+
+
 GAUGE_STRATEGIES = ("shigjeta", "masar", "fuqia")
 
 

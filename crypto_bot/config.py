@@ -66,6 +66,9 @@ class Config:
     mtf_max_gap_atr: float = 0.0       # pa hyrje kur çmimi është më shumë se kaq ATR larg vijës së trendit më të shpejtë (0 = pa filtër)
     breakeven_r: float = 0.0           # kur fitimi arrin kaq herë rrezikun (R), stop-i kalon te çmimi i hyrjes (0 = jo)
     trail_r: float = 0.0               # stop ndjekës: kaq herë rreziku fillestar pas çmimit më të mirë (0 = jo)
+    # TP të shumëfishta: [[R, pjesa], ...], p.sh. [[1, 0.33], [2, 0.33], [3, 0.34]] = ⅓ te 1R, ⅓ te 2R, ⅓ te 3R.
+    # Pjesa që mbetet pa TP (shuma < 1) vrapon deri në daljen e strategjisë. Pas TP-së së parë stop-i kalon te hyrja.
+    tp_levels: list = field(default_factory=list)
     trail_atr: float = 0.0             # stop ndjekës: kaq herë ATR pas çmimit më të mirë (0 = jo) ...
     trail_atr_after_r: float = 1.0     # ... që nis vetëm pasi fitimi arrin kaq herë rrezikun (R)
     # --- shigjeta e treguesve (si te MEXC "Strong Buy/Sell"): strategjitë "shigjeta" (A) dhe "fuqia" (C) ---
@@ -149,6 +152,14 @@ class Config:
             raise ValueError("max_trades_per_day, engulf_min_rr dhe engulf_stop_buffer_atr duhet të jenë >= 0")
         if self.take_profit_pct < 0:
             raise ValueError("take_profit_pct duhet të jetë >= 0 (0 = i fikur)")
+        if self.tp_levels:
+            levels = [tuple(map(float, x)) for x in self.tp_levels]
+            if (any(len(x) != 2 or x[0] <= 0 or not 0 < x[1] <= 1 for x in levels)
+                    or [x[0] for x in levels] != sorted({x[0] for x in levels}) or sum(x[1] for x in levels) > 1.0001):
+                raise ValueError("tp_levels: [[R, pjesa], ...] me R në rritje, pjesa 0–1 dhe shuma e pjesëve <= 1")
+            if self.take_profit_r or self.take_profit_pct:
+                raise ValueError("tp_levels nuk përdoret bashkë me take_profit_r / take_profit_pct")
+            self.tp_levels = [list(x) for x in levels]
         if self.mtf_max_gap_atr < 0:
             raise ValueError("mtf_max_gap_atr >= 0")
         if self.mtf_ema < 2 or self.mtf_trigger_ema < 2 or self.mtf_min_align < 1:

@@ -408,8 +408,11 @@ class FakeMT5:
         self.requests.append(req)
         if req["action"] == self.TRADE_ACTION_SLTP:
             pass
-        elif "position" in req:   # mbyllje e një pozicioni ekzistues
-            self.open = [p for p in self.open if p.ticket != req["position"]]
+        elif "position" in req:   # mbyllje (e plotë ose e pjesshme) e një pozicioni ekzistues
+            for p in self.open:
+                if p.ticket == req["position"]:
+                    p.volume = round(p.volume - req["volume"], 8)
+            self.open = [p for p in self.open if p.volume > 1e-9]
         else:
             self.open.append(self.NS(ticket=7, volume=req["volume"], magic=req["magic"], type=req["type"]))
         return self.NS(retcode=self.TRADE_RETCODE_DONE, price=req.get("price", 0.0), volume=req.get("volume", 0.0), order=1,
@@ -505,6 +508,57 @@ def test_mt5_reconnects_after_terminal_restart(tmp_path):
     fake.alive = False
     with pytest.raises(ValueError):
         ex.fetch_ticker("BTCUSD")
+
+
+def test_multiple_take_profits_backtest_and_live(tmp_path):
+    from crypto_bot.backtest import backtest
+    from crypto_bot.mt5 import MT5Exchange
+    from crypto_bot.strategy import tp_hits
+
+    levels = [[1, 1 / 3], [2, 1 / 3], [3, 1 / 3]]
+    with pytest.raises(ValueError):
+        Config(tp_levels=[[2, 0.5], [1, 0.5]]).validate()       # R duhet në rritje
+    with pytest.raises(ValueError):
+        Config(tp_levels=[[1, 0.7], [2, 0.7]]).validate()       # pjesët > 100%
+    with pytest.raises(ValueError):
+        Config(tp_levels=levels, take_profit_r=2.0).validate()
+    cfg = Config(tp_levels=levels).validate()
+    # Short: hyrja 100, stop 110 (1R = 10). Një qiri deri te 85 prek TP1 (90) dhe TP2 (80 jo): mbyllet ⅓.
+    p = {"side": -1, "entry": 100.0, "sl": 110.0, "qty": 3.0}
+    hits = tp_hits(cfg, p, 101.0, 85.0)
+    assert [(round(q, 6), px) for q, px, _ in hits] == [(1.0, 90.0)] and p["sl"] == 100.0 and p["tp_done"] == 1
+    p["qty"] = 2.0
+    hits = tp_hits(cfg, p, 95.0, 65.0, open_=95.0)                  # TP2 dhe TP3 në të njëjtin qiri: mbyllet gjithçka
+    assert [(round(q, 6), px) for q, px, _ in hits] == [(1.0, 80.0), (float("inf"), 70.0)]
+    # Testi në histori: tregtia me TP të pjesshme numërohet një herë, me fitimin e të gjitha pjesëve.
+    always_in = Config(strategy="score", buy_threshold=-1000, sell_threshold=-2000, fee_pct=0, stop_loss_pct=2.0)
+    r = backtest(candles(trend(600, 100, 0.002)), replace_cfg(always_in, tp_levels=[[1, 0.5], [2, 0.5]]).validate())
+    done = r["trade_list"][:-1]
+    assert r["trades"] > 3 and any(t["reason"] == "take-profit TP2 (2R)" for t in done)
+    for t in done:      # ½ × 1R + ½ × 2R = 1.5R; ose ½ × 1R + ½ te hyrja (stop-i pas TP1) = 0.5R; ose −1R
+        assert round(t["r"], 2) in (1.5, 0.5, -1.0)
+        assert t["reason"] != "stop-loss" or t["r"] in (pytest.approx(0.5, abs=0.01), pytest.approx(-1, abs=0.01))
+    # Live në MT5: TP1 mbyll vetëm ⅓ e vëllimit dhe stop-i në server kalon te hyrja.
+    fake = FakeMT5(candles(trend(400, 100, 0.002)))
+    ex = MT5Exchange(fake)
+    live = Config(exchange="mt5", quote="USD", state_file=str(tmp_path / "tp.json"), fee_pct=0, tp_levels=levels, **SIZE)
+    b = Broker(live.validate(), ex)
+    pos = b.buy("BTCUSD", 100.0, 1000.0, stop_pct=8.0)
+    lots = fake.open[0].volume
+    r1 = pos["entry"] + (pos["entry"] - pos["sl"])                 # çmimi i TP1 (1R)
+    fake.bid = r1 + 0.5
+    done = b.take_partial("BTCUSD", r1 + 0.5)
+    assert len(done) == 1 and done[0][0] == "TP1 (1R)" and done[0][3] > 0
+    assert fake.requests[-1]["volume"] == pytest.approx(round(lots / 3 - 0.005, 2), abs=0.011)
+    assert fake.open and fake.open[0].volume < lots and b.positions["BTCUSD"]["sl"] == pos["entry"]
+    b.check_exit("BTCUSD", r1 + 0.5)
+    assert fake.requests[-1]["action"] == fake.TRADE_ACTION_SLTP and fake.requests[-1]["sl"] == round(pos["entry"], 2)
+    # TP3 (3R): kthehet sinjali për mbyllje të plotë; fitimi i tregtisë përfshin pjesët e mëparshme.
+    r3 = pos["entry"] + 3 * pos["r0"]
+    done = b.take_partial("BTCUSD", r3 + 1)
+    assert done[-1][1] is None
+    t = b.sell("BTCUSD", r3 + 1, "take-profit TP3")
+    assert t["pnl"] > done[0][3] and len(t["partials"]) >= 1 and not fake.open
 
 
 def test_prediction_journal(tmp_path):

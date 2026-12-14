@@ -73,6 +73,16 @@ FOCUS_CANDIDATES = [
     {"id": "f_fuqia30", "name": "C: 30m, 1h, 4h dhe 1D të gjitha Blej/Shit fort, stop 4×ATR, objektiv 1R",
      "overrides": {"strategy": "fuqia", "timeframe": "30m", "allow_short": True, "gauge_align": "30m,1h,4h,1d",
                    "gauge_strong": 0.5, "stop_loss_atr": 4.0, "take_profit_r": 1.0, "breakeven_r": 0.0}},
+    # TP të shumëfishta me një SL (pas TP1 stop-i te hyrja). 3 vjet BTC 30m, kosto e MT5 0.04%, rrezik 0.5%:
+    # C me ⅓ 1R · ⅓ 2R · ⅓ 3R: +16%, rënia 4%, 59% fitore, çdo vit plus;
+    # f_mtf30_kufi me ½ te 2R + ½ vrapon: +52%, rënia 9% (pa TP +89%, rënia 16%), 37% fitore në vend të 18%.
+    {"id": "f_fuqia30_tp3", "name": "C me 3 TP: ⅓ 1R, ⅓ 2R, ⅓ 3R, stop 4×ATR (te hyrja pas TP1)",
+     "overrides": {"strategy": "fuqia", "timeframe": "30m", "allow_short": True, "gauge_align": "30m,1h,4h,1d",
+                   "gauge_strong": 0.5, "stop_loss_atr": 4.0, "take_profit_r": 0.0, "breakeven_r": 0.0,
+                   "tp_levels": [[1.0, 0.33], [2.0, 0.33], [3.0, 0.34]]}},
+    {"id": "f_mtf30_kufi_tp", "name": "Shumë-intervale 30m (filtri 6 ATR): ½ TP te 2R, ½ vrapon deri te kthimi 4h",
+     "overrides": {**_mtf("30m", 50, 3, "pullback", "4h", 2.5, 0.0), "mtf_max_gap_atr": 6.0,
+                   "tp_levels": [[2.0, 0.5]]}},
     {"id": "f_momentum14", "name": "Momentum 14 ditë 4h, stop 2×ATR, lart dhe poshtë",
      "overrides": {"strategy": "momentum", "timeframe": "4h", "allow_short": True, "momentum_days": 14.0,
                    "momentum_min_pct": 1.0, "stop_loss_atr": 2.0, "take_profit_r": 0.0}},
@@ -127,7 +137,7 @@ def base_candidates(cfg) -> list:
 STRATEGY_FIELDS = {"strategy", "timeframe", "allow_short", "momentum_days", "take_profit_pct", "stop_loss_pct",
                    "momentum_min_pct", "momentum_ema", "breakout_entry", "breakout_exit", "trend_ema", "daily_trend_ema",
                    "trailing_stop_pct", "momentum_daily_filter", "scan_top_n", "stop_loss_atr", "take_profit_r",
-                   "mtf_ema", "mtf_min_align", "mtf_trigger", "mtf_trigger_ema", "mtf_exit", "mtf_max_gap_atr", "breakeven_r", "trail_r",
+                   "mtf_ema", "mtf_min_align", "mtf_trigger", "mtf_trigger_ema", "mtf_exit", "mtf_max_gap_atr", "tp_levels", "breakeven_r", "trail_r",
                    "trail_atr", "trail_atr_after_r", "gauge_trend_tf", "gauge_trend_min", "gauge_pullback",
                    "gauge_align", "gauge_strong", "gauge_exit_tf", "gauge_exit_r", "gauge_exit_level"}
 

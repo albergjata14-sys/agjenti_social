@@ -162,6 +162,17 @@ def run_cycle(exchange, broker, cfg) -> list:
         reason = broker.check_exit(sym, price)
         if reason:
             _sell(broker, cfg, sym, price, reason, actions)
+        elif cfg.tp_levels:
+            side = broker.positions[sym].get("side", 1)
+            for name, qty, px, pnl in broker.take_partial(sym, price):
+                if qty is None:                     # TP-ja e fundit: mbyllet gjithë pjesa që mbeti
+                    _sell(broker, cfg, sym, price, "take-profit " + name, actions)
+                else:
+                    record(cfg, symbol=sym, action="TP", reason=name, price=px, pnl=round(pnl, 4))
+                    log(f"{name}: mbyllet pjesa {qty:.6g} {sym} @ {px:.6g} → {pnl:+.2f} {cfg.quote}; "
+                        f"stop-i kalon te hyrja ({'long' if side > 0 else 'short'})")
+            if sym in broker.positions:
+                broker.check_exit(sym, price)      # stop-i i ri (te hyrja) dërgohet edhe në server
 
     # 2) Analizo tregun dhe mbyll pozicionet me sinjal shitjeje.
     symbols = list(dict.fromkeys(watchlist(exchange, cfg) + list(broker.positions)))

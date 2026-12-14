@@ -180,6 +180,14 @@ class MT5Exchange:
             if not mine:  # pozicionin e ka mbyllur tashmë stop-i në server
                 px = tick.bid if side == "sell" else tick.ask
                 return {"id": None, "filled": amount, "average": px, "cost": amount * px}
+            if params.get("partial"):     # TP e pjesshme: mbyll vetëm këtë vëllim nga pozicioni i robotit
+                from types import SimpleNamespace
+
+                p = mine[0]
+                vol = round(min(self._lots(symbol, params["partial"]), p.volume), 8)
+                if vol <= 0 or p.volume - vol < info.volume_min - 1e-9:     # pjesa ose mbetja nën minimumin
+                    return {"id": None, "filled": 0.0, "average": None, "cost": 0.0}
+                mine = [SimpleNamespace(ticket=p.ticket, type=p.type, volume=vol)]
             results = []
             for p in mine:  # një long mbyllet me shitje në bid, një short me blerje në ask
                 is_long = p.type == m.ORDER_TYPE_BUY

@@ -4,7 +4,7 @@ import os
 import time
 from pathlib import Path
 
-from .strategy import exit_prices, position_cost, position_risk, position_value, size_position
+from .strategy import exit_prices, position_cost, position_risk, position_value, size_position, tp_hits
 
 
 class Broker:
@@ -97,7 +97,7 @@ class Broker:
             self.state["cash"] -= cost
         sl, tp = levels if stop_price else exit_prices(cfg, price, stop_pct, side)
         pos = {"side": side, "qty": qty, "entry": price, "cost": cost, "margin": margin, "high": price,
-               "opened": time.time(), "sl": sl, "tp": tp}
+               "opened": time.time(), "sl": sl, "tp": tp, "r0": abs(price - sl), "qty0": qty}
         self.positions[symbol] = pos
         self.save()
         return pos
@@ -120,13 +120,50 @@ class Broker:
         else:
             proceeds = max(self.value(pos, price) - pos["qty"] * price * fee, 0.0)
             self.state["cash"] += proceeds
+        got, cost = proceeds + pos.get("got", 0.0), pos["cost"] + pos.get("cost_closed", 0.0)
         trade = {"symbol": symbol, "side": "long" if side > 0 else "short", "entry": pos["entry"], "exit": price,
-                 "reason": reason, "pnl": proceeds - pos["cost"], "pnl_pct": (proceeds / pos["cost"] - 1) * 100,
+                 "reason": reason, "pnl": got - cost, "pnl_pct": (got / cost - 1) * 100 if cost else 0.0,
                  "opened": pos.get("opened"), "closed": time.time()}
+        if pos.get("partials"):
+            trade["partials"] = pos["partials"]
         del self.positions[symbol]
         self.state["trades"].append(trade)
         self.save()
         return trade
+
+    def take_partial(self, symbol: str, price: float) -> list:
+        """TP-të e shumëfishta: mbyll pjesët që kanë prekur nivelin e tyre. Kthen [(emri, sasia, çmimi, fitimi)].
+
+        Kur TP-ja e fundit do të mbyllte gjithçka, kthehet (emri, None, çmimi, None): thirrësi e mbyll me `sell`.
+        Në MT5 mbyllet vetëm vëllimi i pjesës; stop-i në server kalon te hyrja nga `check_exit`.
+        """
+        pos, fee, done = self.positions[symbol], self.cfg.fee_pct / 100, []
+        for qty, px, name in tp_hits(self.cfg, pos, price, price):
+            if qty >= pos["qty"] * 0.9999:
+                done.append((name, None, px, None))
+                break
+            if self.live:
+                q = float(self.exchange.amount_to_precision(symbol, qty))
+                if q <= 0:                  # pjesa është nën minimumin e brokerit: mbetet në pozicion
+                    continue
+                params = {"reduceOnly": True, "partial": q} if getattr(self.exchange, "stop_on_order", False) else {}
+                order = self._settled(self.exchange.create_order(symbol, "market", "sell" if pos.get("side", 1) > 0
+                                                                 else "buy", q, None, params), symbol)
+                qty, px = float(order.get("filled") or q), float(order.get("average") or px)
+                if qty <= 0:
+                    continue
+            from .backtest import close_part
+
+            cost_before = pos.get("cost_closed", 0.0)
+            got = close_part(pos, qty, px, fee)
+            pnl = got - (pos["cost_closed"] - cost_before)
+            if not self.live:
+                self.state["cash"] += got
+            pos.setdefault("partials", []).append({"tp": name, "qty": qty, "price": px, "pnl": pnl, "time": time.time()})
+            done.append((name, qty, px, pnl))
+        if done:
+            self.save()
+        return done
 
     def _settled(self, order: dict, symbol: str) -> dict:
         """Disa platforma nuk kthejnë çmimin e ekzekutimit menjëherë; rilexo urdhrin."""

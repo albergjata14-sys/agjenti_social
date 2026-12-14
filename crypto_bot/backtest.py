@@ -2,7 +2,20 @@
 import numpy as np
 
 from .strategy import (exit_prices, gauge_exit_hit, manage_stop, position_risk, position_value, signal_frame, size_position, stop_distance_pct,
-                       warmup)
+                       tp_hits, warmup)
+
+
+def close_part(p: dict, qty: float, price: float, fee: float) -> float:
+    """Mbyll një pjesë të pozicionit (TP e pjesshme). Kthen paratë që lirohen; pozicioni mbetet me pjesën tjetër."""
+    frac = min(qty / p["qty"], 1.0) if p["qty"] else 1.0
+    got = max(position_value({**p, "qty": qty, "margin": p.get("margin", p["qty"] * p["entry"]) * frac}, price)
+              - qty * price * fee, 0.0)
+    p["got"] = p.get("got", 0.0) + got
+    p["cost_closed"] = p.get("cost_closed", 0.0) + p["cost"] * frac
+    for k in ("qty", "cost", "margin", "risk"):
+        if k in p:
+            p[k] *= 1 - frac
+    return got
 
 
 def backtest(df, cfg, daily=None) -> dict:
@@ -28,11 +41,13 @@ def backtest(df, cfg, daily=None) -> dict:
         nonlocal cash, pos
         proceeds = max(value(price) - pos["qty"] * price * fee, 0.0)
         cash += proceeds
+        got, cost = proceeds + pos.get("got", 0.0), pos["cost"] + pos.get("cost_closed", 0.0)
+        risk = pos.get("risk0", pos["risk"])
         trades.append({"entry_time": str(s.index[pos["i"]]), "exit_time": str(s.index[i]),
                        "side": "long" if pos["side"] > 0 else "short",
                        "entry": pos["entry"], "exit": price, "reason": reason,
-                       "pnl": proceeds - pos["cost"], "pnl_pct": (proceeds / pos["cost"] - 1) * 100,
-                       "r": (proceeds - pos["cost"]) / pos["risk"] if pos["risk"] else 0.0})
+                       "pnl": got - cost, "pnl_pct": (got / cost - 1) * 100 if cost else 0.0,
+                       "r": (got - cost) / risk if risk else 0.0})
         pos = None
 
     for i in range(start_i, len(s)):
@@ -60,6 +75,7 @@ def backtest(df, cfg, daily=None) -> dict:
                     pos = {"i": i, "side": side, "entry": o[i], "qty": qty, "cost": cost, "margin": margin,
                            "best": o[i], "sl": sl, "tp": tp, "risk": qty * o[i] * stop_pct / 100,
                            "r0": abs(o[i] - sl)}
+                    pos["risk0"] = pos["risk"]
                     cash -= cost
                     entries_today += 1
         if pos is not None:
@@ -69,6 +85,14 @@ def backtest(df, cfg, daily=None) -> dict:
                 close(i, min(o[i], pos["sl"]) if long else max(o[i], pos["sl"]), "stop-loss")
             elif pos["tp"] and ((h[i] >= pos["tp"]) if long else (l[i] <= pos["tp"])):
                 close(i, max(o[i], pos["tp"]) if long else min(o[i], pos["tp"]), "take-profit")
+            elif cfg.tp_levels and (hits := tp_hits(cfg, pos, h[i], l[i], o[i])):
+                for q, px, name in hits:
+                    if q >= pos["qty"] * 0.9999:
+                        close(i, px, "take-profit " + name)
+                        break
+                    cash += close_part(pos, q, px, fee)
+                if pos is not None:
+                    manage_stop(cfg, pos, h[i], l[i], atr[i])
             elif cfg.trailing_stop_pct or cfg.breakeven_r or cfg.trail_r or cfg.trail_atr or cfg.gauge_exit_r:
                 manage_stop(cfg, pos, h[i], l[i], atr[i])     # njësoj si në portofol dhe në robotin live
         equity.append(cash + (value(c[i]) if pos else 0))
@@ -148,9 +172,10 @@ def portfolio_backtest(frames: dict, cfg, market=None) -> dict:
         p = pos.pop(j)
         got = max(value(p, price) - p["qty"] * price * fee, 0.0)
         cash += got
+        total, cost = got + p.get("got", 0.0), p["cost"] + p.get("cost_closed", 0.0)
         trades.append({"symbol": syms[j], "side": "long" if p["side"] > 0 else "short", "entry_time": str(idx[p["i"]]),
                        "exit_time": str(idx[i]), "entry": p["entry"], "exit": price, "reason": reason,
-                       "pnl": got - p["cost"], "pnl_pct": (got / p["cost"] - 1) * 100})
+                       "pnl": total - cost, "pnl_pct": (total / cost - 1) * 100 if cost else 0.0})
 
     for i in range(start, len(idx)):
         for j in [j for j, p in pos.items() if (sell[i - 1, j] if p["side"] > 0 else cover[i - 1, j])
@@ -198,6 +223,14 @@ def portfolio_backtest(frames: dict, cfg, market=None) -> dict:
                 close(j, i, min(o[i, j], p["sl"]) if long else max(o[i, j], p["sl"]), "stop-loss")
             elif p["tp"] and ((h[i, j] >= p["tp"]) if long else (l[i, j] <= p["tp"])):
                 close(j, i, max(o[i, j], p["tp"]) if long else min(o[i, j], p["tp"]), "take-profit")
+            elif cfg.tp_levels and (hits := tp_hits(cfg, p, h[i, j], l[i, j], o[i, j])):
+                for q, px, name in hits:
+                    if q >= p["qty"] * 0.9999:
+                        close(j, i, px, "take-profit " + name)
+                        break
+                    cash += close_part(p, q, px, fee)
+                if j in pos:
+                    manage_stop(cfg, p, h[i, j], l[i, j], atr[i, j])
             elif cfg.trailing_stop_pct or cfg.breakeven_r or cfg.trail_r or cfg.trail_atr or cfg.gauge_exit_r:
                 manage_stop(cfg, p, h[i, j], l[i, j], atr[i, j])     # stop-i ndjek çmimin (pas qiririt, pa parë të ardhmen)
         equity.append(cash + sum(value(p, last[i, j] if np.isfinite(last[i, j]) else p["entry"]) for j, p in pos.items()))
