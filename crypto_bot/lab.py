@@ -36,7 +36,9 @@ FOCUS_SPACE = {
             "mtf_trigger": ["pullback", "breakout"], "mtf_trigger_ema": [10, 20, 40], "mtf_exit": ["30m", "4h", "8h", "1d", ""],
             "stop_loss_atr": [1.5, 2.0, 2.5, 3.0, 4.0], "take_profit_r": [0.0, 0.0, 3.0, 5.0], "allow_short": [True, False],
             # Mbrojtja e fitimit: stop-i kalon te hyrja pas kaq R, ose ndjek çmimin kaq R pas majës (0 = jo).
-            "breakeven_r": [0.0, 1.0, 1.5, 2.0], "trail_r": [0.0, 0.0, 4.0, 6.0]},
+            "breakeven_r": [0.0, 1.0, 1.5, 2.0], "trail_r": [0.0, 0.0, 4.0, 6.0],
+            # TP të shumëfishta me një SL (pjesa pa TP vrapon); kur zgjidhen, objektivi i vetëm (take_profit_r) hiqet.
+            "tp_levels": [[], [], [[2.0, 0.5]], [[1.0, 0.33], [2.0, 0.33]], [[1.0, 0.33], [2.0, 0.33], [3.0, 0.34]]]},
     # Shigjeta e treguesve (si te MEXC) dhe mesataret + SAR: me 30m peshë më të madhe.
     "shigjeta": {"timeframe": ["15m", "30m", "30m", "1h"], "gauge_trend_tf": ["1h", "4h", "4h", "1d"],
                  "gauge_trend_min": [0.0, 0.1, 0.2], "gauge_pullback": [0.2, 0.3, 0.4], "gauge_exit_tf": ["30m", "1h", "4h"],
@@ -48,7 +50,9 @@ FOCUS_SPACE = {
               "breakeven_r": [0.0, 1.0, 2.0], "allow_short": [True, False]},
     "fuqia": {"timeframe": ["15m", "30m", "30m", "1h"], "gauge_align": ["30m,1h,4h,1d", "30m,1h,4h", "1h,4h,1d"],
               "gauge_strong": [0.4, 0.5, 0.6], "stop_loss_atr": [3.0, 4.0], "take_profit_r": [0.5, 1.0, 1.5],
-              "allow_short": [True, False]},
+              "allow_short": [True, False],
+              "tp_levels": [[], [[1.0, 0.33], [2.0, 0.33], [3.0, 0.34]], [[1.0, 0.33], [2.0, 0.33], [4.0, 0.34]],
+                            [[1.0, 0.5], [2.0, 0.5]]]},
     "momentum": {"timeframe": ["15m", "30m", "1h", "4h", "8h", "1d"], "momentum_days": [1.0, 2.0, 3.0, 5.0, 7.0, 10.0, 14.0, 21.0, 30.0],
                  "momentum_min_pct": [0.0, 0.5, 1.0, 2.0, 5.0], "momentum_ema": [50, 100, 200],
                  "stop_loss_atr": [1.0, 1.5, 2.0, 3.0], "take_profit_r": [0.0, 1.5, 2.0, 3.0],
@@ -65,9 +69,18 @@ def space(cfg=None) -> dict:
     return FOCUS_SPACE if cfg is not None and cfg.focus else SPACE
 
 
+def _tp_fix(o: dict) -> dict:
+    """TP-të e shumëfishta zëvendësojnë objektivin e vetëm: të dyja bashkë nuk lejohen."""
+    if o.get("tp_levels"):
+        o["take_profit_r"] = 0.0
+    return o
+
+
 def canonical(o: dict) -> dict:
     """Heq parametrat që nuk kanë efekt, që dy strategji që sillen njësoj të kenë të njëjtin identitet."""
-    o = dict(o)
+    o = _tp_fix(dict(o))
+    if not o.get("tp_levels"):
+        o.pop("tp_levels", None)            # pa TP të shumëfishta: identiteti si më parë
     if o.get("strategy") == "momentum" and not o.get("momentum_daily_filter"):
         o.pop("daily_trend_ema", None)       # pa filtrin ditor, mesatarja ditore nuk përdoret
     return o
@@ -83,6 +96,10 @@ def describe(o: dict) -> str:
     tp += f", objektiv {o['take_profit_r']:g}R" if o.get("take_profit_r") else ""
     tp += f", stop ndjekës {o['trailing_stop_pct']:g}%" if o.get("trailing_stop_pct") else ""
     tp += f", {o['scan_top_n']} monedha" if o.get("scan_top_n", 20) != 20 else ""
+    if o.get("tp_levels"):
+        tp += ", TP " + " · ".join(f"{f:.0%} te {r:g}R" for r, f in o["tp_levels"])
+        rest = 1 - sum(f for _, f in o["tp_levels"])
+        tp += f" · {rest:.0%} vrapon" if rest > 0.01 else ""
     if o["strategy"] == "mtf":
         core = (f"shumë-intervale EMA{o['mtf_ema']}, {o['mtf_min_align']} në trend, "
                 f"{'tërheqje' if o['mtf_trigger'] == 'pullback' else 'thyerje'} {o['mtf_trigger_ema']}, "
@@ -137,7 +154,7 @@ def _pick(rng, family, key, values, stats):
 def random_overrides(rng: random.Random, cfg=None, stats=None) -> dict:
     sp = space(cfg)
     family = rng.choice(list(sp) + (['mtf'] if 'mtf' in sp else []))    # në Fokus, gjysma e kërkimit te shumë-intervalet
-    return {"strategy": family, **{k: _pick(rng, family, k, v, stats) for k, v in sp[family].items()}}
+    return _tp_fix({"strategy": family, **{k: _pick(rng, family, k, v, stats) for k, v in sp[family].items()}})
 
 
 def lessons(cfg, min_tests: int = 4) -> list:
@@ -165,7 +182,7 @@ def complete(o: dict, rng: random.Random, cfg=None) -> dict:
     full = {"strategy": o["strategy"]}
     for k, v in sp[o["strategy"]].items():
         full[k] = o.get(k, defaults.get(k, v[0]))
-    return full
+    return _tp_fix(full)
 
 
 def mutate(parent: dict, rng: random.Random, cfg=None, stats=None) -> dict:
@@ -173,7 +190,7 @@ def mutate(parent: dict, rng: random.Random, cfg=None, stats=None) -> dict:
     child = complete(parent, rng, cfg)
     for k in rng.sample(list(sp[child["strategy"]]), rng.choice([1, 2])):
         child[k] = _pick(rng, child["strategy"], k, sp[child["strategy"]][k], stats)
-    return child
+    return _tp_fix(child)
 
 
 def run_lab(frames_by_tf: dict, base_cfg, n: int = 24, seed=None, test_days: int = 120, log=print) -> list:

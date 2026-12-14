@@ -86,6 +86,26 @@ Komisioni i MT5 mbetet 0.04%. Për t'u kthyer te e vjetra: hiq `--kandidat f_shi
 2. **Filtri 6 ATR edhe në MT5**: `--kandidat f_mtf30_kufi` te `start_mt5_demo.bat` (bërë). Pozicioni i hapur ruhet:
    skedari i gjendjes (`crypto_bot_state_mt5_live.json`) nuk varet nga kandidati dhe daljet janë të njëjta.
 
+## 4c. 14 dhjetor: TP të shumëfishta, sniper, tregu anash, tregje të tjera (3 vjet, kosto 0.04%, rrezik 0.5%)
+
+**U ndërtua:** `tp_levels` (një SL, disa TP; pas TP1 stop-i te hyrja; pjesa pa TP vrapon deri te sinjali i daljes)
+në testet historike, te roboti live dhe në MT5 (mbyllje e pjesshme e vëllimit). Laboratori i kombinon vetë
+(familjet mtf dhe fuqia). Kandidatë të rinj në turne:
+- `f_fuqia30_tp3`: C me ⅓ 1R · ⅓ 2R · ⅓ 3R → +16%, rënia 4%, 59% fitore, çdo vit plus (vetëm BTC; ETH/SOL ~0).
+- `f_mtf30_kufi_tp`: ½ te 2R + ½ vrapon → +52%, rënia 9%, 37% fitore (pa TP: +89%, rënia 16%, 18% fitore).
+
+**Nuk funksionuan (mos i përsërit pa ide të re):**
+- Sniper te nivelet (fund/maje e konfirmuar, prekje ose "sweep" me qiri refuzimi, me/pa trend 4h, stop 0–2.5 ATR,
+  TP 2R/3R/⅓⅓⅓): −6% deri −82%; edhe pa kosto avantazhi është ~0R për tregti.
+- Tregu anash (Bollinger 2/2.5 + RSI, vetëm kur 4h s'ka trend): −1% deri −59%.
+- SL 1% / TP 2% me 10x: zeron llogarinë me çdo hyrje (C: +13% por rënie 92%).
+- Hyrje me limit më mirë se sinjali: 0.25 ATR jep +112% kundrejt +87%, por është i brishtë (me mbushje pak më të
+  vështirë bie në +77%). 0.15 ATR: +95% deri +100%. Përfitim i vogël; s'u ndërtua.
+
+**Premtuese:** f_mtf30_kufi në BTC + ETH bashkë: +147% (rënia 24%) kundrejt BTC vetëm +89% (16%); SOL nuk ndihmon.
+Kërkon që Fokus/MT5 të luajë më shumë se një simbol (ETHUSD në MT5) – hapi i radhës i mundshëm.
+Kufiri ditor ekziston tashmë: `max_daily_loss_pct` 5% dhe `max_consecutive_losses` 3.
+
 ## 5. Idetë nga biseda në chat (9 dhjetor) dhe provat e tyre
 
 Biseda në chat supozonte një robot MQL5; roboti ynë është në Python (`crypto_bot`, lidhet me MT5 me
