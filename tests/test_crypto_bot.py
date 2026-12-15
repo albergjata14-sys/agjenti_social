@@ -561,6 +561,39 @@ def test_multiple_take_profits_backtest_and_live(tmp_path):
     assert t["pnl"] > done[0][3] and len(t["partials"]) >= 1 and not fake.open
 
 
+def test_lock_steps_move_stop_by_ladder(tmp_path):
+    from crypto_bot.mt5 import MT5Exchange
+    from crypto_bot.strategy import manage_stop
+
+    with pytest.raises(ValueError):
+        Config(lock_steps=[[4, 5]]).validate()                    # stop-i duhet nën nivelin që arrihet
+    with pytest.raises(ValueError):
+        Config(lock_steps=[[6, 4], [4, 2]]).validate()            # në rritje
+    cfg = Config(breakeven_r=2.0, lock_steps=[[4, 2], [6, 4], [8, 6]]).validate()
+    # Short si ai i 13 dhjetorit: hyrja 47,808.57, stop 48,447.66 (1R = 639.09).
+    p = {"side": -1, "entry": 47808.57, "sl": 48447.66}
+    r = 639.09
+    manage_stop(cfg, p, 47000, 46529)                               # +2R → te hyrja
+    assert p["sl"] == 47808.57
+    manage_stop(cfg, p, 46000, 47808.57 - 4.2 * r)                  # +4.2R → stop te +2R
+    assert p["sl"] == pytest.approx(47808.57 - 2 * r)
+    manage_stop(cfg, p, 44000, 43690)                               # +6.4R → stop te +4R (~45,252)
+    assert p["sl"] == pytest.approx(47808.57 - 4 * r)
+    manage_stop(cfg, p, 46000, 45500)                               # çmimi kthehet: stop-i s'largohet
+    assert p["sl"] == pytest.approx(47808.57 - 4 * r)
+    # Live në MT5: stop-i i ri dërgohet edhe në server.
+    fake = FakeMT5(candles(trend(400, 100, 0.002)))
+    ex = MT5Exchange(fake)
+    live = Config(exchange="mt5", quote="USD", state_file=str(tmp_path / "l.json"), fee_pct=0,
+                  lock_steps=[[4, 2]], **SIZE).validate()
+    b = Broker(live, ex)
+    pos = b.buy("BTCUSD", 100.0, 1000.0, stop_pct=8.0)
+    b.check_exit("BTCUSD", pos["entry"] + 4.1 * pos["r0"])
+    want = round(pos["entry"] + 2 * pos["r0"], 2)
+    assert b.positions["BTCUSD"]["sl"] == pytest.approx(pos["entry"] + 2 * pos["r0"])
+    assert fake.requests[-1]["action"] == fake.TRADE_ACTION_SLTP and fake.requests[-1]["sl"] == want
+
+
 def test_prediction_journal(tmp_path):
     from datetime import timedelta
 

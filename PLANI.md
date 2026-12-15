@@ -106,12 +106,13 @@ në testet historike, te roboti live dhe në MT5 (mbyllje e pjesshme e vëllimit
 Kërkon që Fokus/MT5 të luajë më shumë se një simbol (ETHUSD në MT5) – hapi i radhës i mundshëm.
 Kufiri ditor ekziston tashmë: `max_daily_loss_pct` 5% dhe `max_consecutive_losses` 3.
 
-## 4d. Rregulli 4R → stop te +2R (kërkesë e përdoruesit, për t'u ndërtuar)
+## 4d. Rregulli me shkallë 4R → +2R, 6R → +4R, 8R → +6R (U NDËRTUA 15 dhjetor: `lock_steps`)
 
 Kur tregtia arrin +4R, stop-i kalon te +2R (fitim i kyçur). 3 vjet f_mtf30_kufi, kosto 0.04%: +96% (rënia 10%)
 kundrejt +87% (11%) si tani; shkallë 4R→2R, 6R→4R, 8R→6R: +93%; mbyllja e ½ te 4R: +49% (jo).
-Hapi: shto si opsion (p.sh. `lock_steps` [[4, 2]]) te manage_stop + stop-i në server, provo si kandidat në turne,
-pastaj në MT5. 15 dhjetor: shorti 0.07 @47,808.57 (f_mtf30_kufi) u mbrojt me dorë sipas rregullit: SL te +2R (46,531)
+U ndërtua `lock_steps` te manage_stop (testet historike, roboti live, stop-i në server MT5) dhe te laboratori.
+Kandidati `f_mtf30_kufi_shkalle`: +97% (rënia 11%, 2025 +3%) kundrejt f_mtf30_kufi +90% (16%, 2025 −6%).
+Kujdes: te f_mtf30 pa filtrin 6 ATR shkalla s'ndihmon (+73% kundrejt +78%). 15 dhjetor: shorti 0.07 @47,808.57 (f_mtf30_kufi) u mbrojt me dorë sipas rregullit: SL te +2R (46,531)
 kur arriti 4R, pastaj te +4R (45,250) kur arriti 6.4R (fundi ~43,600). U mbyll nga SL te 45,250: ~+167 EUR (+4R).
 Bilanci MT5: 10,058.18 EUR (nga 9,891.47).
 

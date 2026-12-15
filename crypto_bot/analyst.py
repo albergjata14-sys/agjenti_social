@@ -83,6 +83,11 @@ FOCUS_CANDIDATES = [
     {"id": "f_mtf30_kufi_tp", "name": "Shumë-intervale 30m (filtri 6 ATR): ½ TP te 2R, ½ vrapon deri te kthimi 4h",
      "overrides": {**_mtf("30m", 50, 3, "pullback", "4h", 2.5, 0.0), "mtf_max_gap_atr": 6.0,
                    "tp_levels": [[2.0, 0.5]]}},
+    # Kyçja e fitimit me shkallë (4R → +2R, 6R → +4R, 8R → +6R). 3 vjet, kosto 0.04%: +93% (rënia 10%) kundrejt +87% (11%).
+    # 15 dhjetor u bë me dorë në MT5: shorti 47,808 → mbyllur te +4R (+167 EUR) në vend të 0.
+    {"id": "f_mtf30_kufi_shkalle", "name": "Shumë-intervale 30m (filtri 6 ATR), fitimi kyçet me shkallë: 4R→2R, 6R→4R, 8R→6R",
+     "overrides": {**_mtf("30m", 50, 3, "pullback", "4h", 2.5, 0.0), "mtf_max_gap_atr": 6.0,
+                   "lock_steps": [[4.0, 2.0], [6.0, 4.0], [8.0, 6.0]]}},
     {"id": "f_momentum14", "name": "Momentum 14 ditë 4h, stop 2×ATR, lart dhe poshtë",
      "overrides": {"strategy": "momentum", "timeframe": "4h", "allow_short": True, "momentum_days": 14.0,
                    "momentum_min_pct": 1.0, "stop_loss_atr": 2.0, "take_profit_r": 0.0}},
@@ -137,7 +142,7 @@ def base_candidates(cfg) -> list:
 STRATEGY_FIELDS = {"strategy", "timeframe", "allow_short", "momentum_days", "take_profit_pct", "stop_loss_pct",
                    "momentum_min_pct", "momentum_ema", "breakout_entry", "breakout_exit", "trend_ema", "daily_trend_ema",
                    "trailing_stop_pct", "momentum_daily_filter", "scan_top_n", "stop_loss_atr", "take_profit_r",
-                   "mtf_ema", "mtf_min_align", "mtf_trigger", "mtf_trigger_ema", "mtf_exit", "mtf_max_gap_atr", "tp_levels", "breakeven_r", "trail_r",
+                   "mtf_ema", "mtf_min_align", "mtf_trigger", "mtf_trigger_ema", "mtf_exit", "mtf_max_gap_atr", "tp_levels", "lock_steps", "breakeven_r", "trail_r",
                    "trail_atr", "trail_atr_after_r", "gauge_trend_tf", "gauge_trend_min", "gauge_pullback",
                    "gauge_align", "gauge_strong", "gauge_exit_tf", "gauge_exit_r", "gauge_exit_level"}
 

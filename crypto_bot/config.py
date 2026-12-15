@@ -64,6 +64,9 @@ class Config:
     mtf_trigger_ema: int = 20          # mesatarja e shpejtë / numri i qirinjve të thyerjes
     mtf_exit: str = "4h"               # dalje kur kthehet trendi i këtij intervali ("" = vetëm stop/objektiv)
     mtf_max_gap_atr: float = 0.0       # pa hyrje kur çmimi është më shumë se kaq ATR larg vijës së trendit më të shpejtë (0 = pa filtër)
+    # Kyçja e fitimit me shkallë: [[arrin R, stop te R], ...], p.sh. [[4, 2], [6, 4], [8, 6]] = kur fitimi arrin 4R
+    # stop-i kalon te +2R, te 6R → +4R, te 8R → +6R. Stop-i vetëm afrohet (edhe në server, MT5).
+    lock_steps: list = field(default_factory=list)
     breakeven_r: float = 0.0           # kur fitimi arrin kaq herë rrezikun (R), stop-i kalon te çmimi i hyrjes (0 = jo)
     trail_r: float = 0.0               # stop ndjekës: kaq herë rreziku fillestar pas çmimit më të mirë (0 = jo)
     # TP të shumëfishta: [[R, pjesa], ...], p.sh. [[1, 0.33], [2, 0.33], [3, 0.34]] = ⅓ te 1R, ⅓ te 2R, ⅓ te 3R.
@@ -152,6 +155,12 @@ class Config:
             raise ValueError("max_trades_per_day, engulf_min_rr dhe engulf_stop_buffer_atr duhet të jenë >= 0")
         if self.take_profit_pct < 0:
             raise ValueError("take_profit_pct duhet të jetë >= 0 (0 = i fikur)")
+        if self.lock_steps:
+            steps = [tuple(map(float, x)) for x in self.lock_steps]
+            if any(len(x) != 2 or x[0] <= 0 or not 0 <= x[1] < x[0] for x in steps) \
+                    or [x[0] for x in steps] != sorted({x[0] for x in steps}):
+                raise ValueError("lock_steps: [[arrin R, stop te R], ...] me 0 <= stop < arrin dhe 'arrin' në rritje")
+            self.lock_steps = [list(x) for x in steps]
         if self.tp_levels:
             levels = [tuple(map(float, x)) for x in self.tp_levels]
             if (any(len(x) != 2 or x[0] <= 0 or not 0 < x[1] <= 1 for x in levels)

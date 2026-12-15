@@ -93,7 +93,7 @@ def backtest(df, cfg, daily=None) -> dict:
                     cash += close_part(pos, q, px, fee)
                 if pos is not None:
                     manage_stop(cfg, pos, h[i], l[i], atr[i])
-            elif cfg.trailing_stop_pct or cfg.breakeven_r or cfg.trail_r or cfg.trail_atr or cfg.gauge_exit_r:
+            elif cfg.trailing_stop_pct or cfg.breakeven_r or cfg.lock_steps or cfg.trail_r or cfg.trail_atr or cfg.gauge_exit_r:
                 manage_stop(cfg, pos, h[i], l[i], atr[i])     # njësoj si në portofol dhe në robotin live
         equity.append(cash + (value(c[i]) if pos else 0))
     if pos is not None:
@@ -231,7 +231,7 @@ def portfolio_backtest(frames: dict, cfg, market=None) -> dict:
                     cash += close_part(p, q, px, fee)
                 if j in pos:
                     manage_stop(cfg, p, h[i, j], l[i, j], atr[i, j])
-            elif cfg.trailing_stop_pct or cfg.breakeven_r or cfg.trail_r or cfg.trail_atr or cfg.gauge_exit_r:
+            elif cfg.trailing_stop_pct or cfg.breakeven_r or cfg.lock_steps or cfg.trail_r or cfg.trail_atr or cfg.gauge_exit_r:
                 manage_stop(cfg, p, h[i, j], l[i, j], atr[i, j])     # stop-i ndjek çmimin (pas qiririt, pa parë të ardhmen)
         equity.append(cash + sum(value(p, last[i, j] if np.isfinite(last[i, j]) else p["entry"]) for j, p in pos.items()))
 

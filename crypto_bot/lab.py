@@ -38,7 +38,9 @@ FOCUS_SPACE = {
             # Mbrojtja e fitimit: stop-i kalon te hyrja pas kaq R, ose ndjek çmimin kaq R pas majës (0 = jo).
             "breakeven_r": [0.0, 1.0, 1.5, 2.0], "trail_r": [0.0, 0.0, 4.0, 6.0],
             # TP të shumëfishta me një SL (pjesa pa TP vrapon); kur zgjidhen, objektivi i vetëm (take_profit_r) hiqet.
-            "tp_levels": [[], [], [[2.0, 0.5]], [[1.0, 0.33], [2.0, 0.33]], [[1.0, 0.33], [2.0, 0.33], [3.0, 0.34]]]},
+            "tp_levels": [[], [], [[2.0, 0.5]], [[1.0, 0.33], [2.0, 0.33]], [[1.0, 0.33], [2.0, 0.33], [3.0, 0.34]]],
+            # Kyçja e fitimit me shkallë (arrin R → stop te R).
+            "lock_steps": [[], [], [[4.0, 2.0]], [[4.0, 2.0], [6.0, 4.0], [8.0, 6.0]], [[3.0, 1.0], [5.0, 3.0], [8.0, 6.0]]]},
     # Shigjeta e treguesve (si te MEXC) dhe mesataret + SAR: me 30m peshë më të madhe.
     "shigjeta": {"timeframe": ["15m", "30m", "30m", "1h"], "gauge_trend_tf": ["1h", "4h", "4h", "1d"],
                  "gauge_trend_min": [0.0, 0.1, 0.2], "gauge_pullback": [0.2, 0.3, 0.4], "gauge_exit_tf": ["30m", "1h", "4h"],
@@ -79,8 +81,9 @@ def _tp_fix(o: dict) -> dict:
 def canonical(o: dict) -> dict:
     """Heq parametrat që nuk kanë efekt, që dy strategji që sillen njësoj të kenë të njëjtin identitet."""
     o = _tp_fix(dict(o))
-    if not o.get("tp_levels"):
-        o.pop("tp_levels", None)            # pa TP të shumëfishta: identiteti si më parë
+    for k in ("tp_levels", "lock_steps"):
+        if not o.get(k):
+            o.pop(k, None)                  # pa këtë opsion: identiteti si më parë
     if o.get("strategy") == "momentum" and not o.get("momentum_daily_filter"):
         o.pop("daily_trend_ema", None)       # pa filtrin ditor, mesatarja ditore nuk përdoret
     return o
@@ -120,6 +123,7 @@ def describe(o: dict) -> str:
     stop = f"stop {o['stop_loss_atr']:g}×ATR" if o.get("stop_loss_atr") else f"stop {o['stop_loss_pct']:g}%"
     stop += f", te hyrja pas {o['breakeven_r']:g}R" if o.get("breakeven_r") else ""
     stop += f", ndjekës {o['trail_r']:g}R" if o.get("trail_r") else ""
+    stop += (", kyçje " + " · ".join(f"{a:g}R→{b:g}R" for a, b in o["lock_steps"])) if o.get("lock_steps") else ""
     stop += (f", ndjekës {o['trail_atr']:g}×ATR pas {o.get('trail_atr_after_r', 1.0):g}R" if o.get("trail_atr") else "")
     return f"Evo: {core}, {stop}{tp}, {o['timeframe']}, {side}"
 

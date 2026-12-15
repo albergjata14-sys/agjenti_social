@@ -189,8 +189,12 @@ def manage_stop(cfg, p: dict, high: float, low: float, atr: float = None) -> Non
     r0 = p.get("r0") or abs(p["entry"] - p["sl"])
     if not r0:
         return
+    p["r0"] = r0                    # rreziku fillestar mbahet (pas kalimit te hyrja stop-i s'e tregon më)
     if cfg.breakeven_r and (p["best"] - p["entry"]) * side >= cfg.breakeven_r * r0:
         p["sl"] = better(p["sl"], p["entry"])
+    for at, to in cfg.lock_steps:   # kyçja me shkallë: arrin `at` R → stop te +`to` R
+        if (p["best"] - p["entry"]) * side >= at * r0:
+            p["sl"] = better(p["sl"], p["entry"] + side * to * r0)
     if cfg.trail_r:
         p["sl"] = better(p["sl"], p["best"] - side * cfg.trail_r * r0)
     atr = atr if atr is not None else p.get("atr")
