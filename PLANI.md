@@ -111,7 +111,9 @@ Kufiri ditor ekziston tashmë: `max_daily_loss_pct` 5% dhe `max_consecutive_loss
 Kur tregtia arrin +4R, stop-i kalon te +2R (fitim i kyçur). 3 vjet f_mtf30_kufi, kosto 0.04%: +96% (rënia 10%)
 kundrejt +87% (11%) si tani; shkallë 4R→2R, 6R→4R, 8R→6R: +93%; mbyllja e ½ te 4R: +49% (jo).
 Hapi: shto si opsion (p.sh. `lock_steps` [[4, 2]]) te manage_stop + stop-i në server, provo si kandidat në turne,
-pastaj në MT5. 15 dhjetor: përdoruesi e mbron me dorë shortin 0.07 @47,808.57 (SL te hyrja, do ta ulë te ~+20 EUR).
+pastaj në MT5. 15 dhjetor: shorti 0.07 @47,808.57 (f_mtf30_kufi) u mbrojt me dorë sipas rregullit: SL te +2R (46,531)
+kur arriti 4R, pastaj te +4R (45,250) kur arriti 6.4R (fundi ~43,600). U mbyll nga SL te 45,250: ~+167 EUR (+4R).
+Bilanci MT5: 10,058.18 EUR (nga 9,891.47).
 
 ## 5. Idetë nga biseda në chat (9 dhjetor) dhe provat e tyre
 
