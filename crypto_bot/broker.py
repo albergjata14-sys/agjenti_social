@@ -102,11 +102,30 @@ class Broker:
         self.save()
         return pos
 
-    def sell(self, symbol: str, price: float, reason: str) -> dict:
-        """Mbyll pozicionin (long ose short) dhe kthen tregtinë e përfunduar."""
+    def closed_on_server(self, symbol: str):
+        """MT5: nëse pozicioni i robotit nuk ekziston më në llogari (e mbylli stop-i në server ose përdoruesi),
+        kthen çmimin e mbylljes që gjendja të përditësohet; përndryshe None."""
+        ex = self.exchange
+        if not (self.live and hasattr(ex, "has_position")):
+            return None
+        try:
+            if ex.has_position(symbol):
+                return None
+            px = ex.closed_price(symbol, self.positions[symbol].get("opened"))
+            return px if px else float(ex.fetch_ticker(symbol)["last"])
+        except Exception as e:      # lidhje e këputur: mos e mbyll gjendjen pa qenë i sigurt
+            print(f"Kontrolli i pozicionit në server dështoi për {symbol}: {e}", flush=True)
+            return None
+
+    def sell(self, symbol: str, price: float, reason: str, send: bool = True) -> dict:
+        """Mbyll pozicionin (long ose short) dhe kthen tregtinë e përfunduar.
+
+        `send=False`: pozicioni është mbyllur tashmë në server; vetëm regjistrohet me `price`."""
         pos, fee = self.positions[symbol], self.cfg.fee_pct / 100
         side = pos.get("side", 1)
-        if self.live:
+        if self.live and not send:
+            proceeds = max(self.value(pos, price) - pos["qty"] * price * fee, 0.0)
+        elif self.live:
             qty = float(self.exchange.amount_to_precision(symbol, pos["qty"]))
             if getattr(self.exchange, "stop_on_order", False):   # MT5: mbyll pozicionet e robotit në këtë simbol
                 order = self.exchange.create_order(symbol, "market", "sell" if side > 0 else "buy", qty, None,

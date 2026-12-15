@@ -216,6 +216,28 @@ class MT5Exchange:
                 self._send({"action": m.TRADE_ACTION_SLTP, "symbol": symbol, "position": p.ticket, "magic": MAGIC,
                             "sl": round(sl, info.digits), "tp": getattr(p, "tp", 0.0) or 0.0})
 
+    def has_position(self, symbol: str) -> bool:
+        """A ka ende pozicion të robotit (MAGIC) në simbol."""
+        return any(p.magic == MAGIC for p in self._positions(symbol))
+
+    def closed_price(self, symbol: str, since: float = None):
+        """Çmimi i mbylljes së fundit në server (stop-loss, ose mbyllje me dorë) për simbolin, ose None.
+
+        Përdoret kur pozicioni i robotit u mbyll pa dijeninë e tij (p.sh. laptopi ishte i fikur)."""
+        if not hasattr(self.mt5, "history_deals_get"):
+            return None
+        now = time.time()
+        start = (since or now - 7 * 86400) - 86400        # koha e serverit mund të jetë disa orë përpara
+        try:
+            deals = self.mt5.history_deals_get(int(start), int(now + 86400), group=f"*{symbol}*")
+        except Exception:
+            return None
+        outs = [d for d in deals or [] if getattr(d, "symbol", symbol) == symbol and getattr(d, "entry", 0) in (1, 3)]
+        if not outs:
+            return None
+        mine = [d for d in outs if getattr(d, "magic", 0) == MAGIC] or outs
+        return float(max(mine, key=lambda d: d.time).price)
+
     def _send(self, request):
         r = self.mt5.order_send(request)
         if r is None or r.retcode != self.mt5.TRADE_RETCODE_DONE:

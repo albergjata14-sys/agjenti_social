@@ -1883,3 +1883,33 @@ def test_mt5_runs_strategy_a_with_utc_candles(tmp_path, monkeypatch):
     res = bot.scan(ex, cfg, ["BTCUSD"])
     assert res and res[0]["gauge_exit"] is not None
     assert seen["df"].index[-1] == utc.index[-2]                 # qiriri i fundit i mbyllur, në UTC
+
+
+def test_mt5_position_closed_on_server_is_recorded(tmp_path):
+    """Stop-i në server (ose përdoruesi) e mbylli pozicionin ndërkohë që roboti ishte i fikur:
+    gjendja përditësohet me çmimin e mbylljes nga historiku, pa dërguar urdhër, dhe roboti lirohet."""
+    from crypto_bot.mt5 import MAGIC, MT5Exchange
+
+    fake = FakeMT5(candles(trend(400, 100, 0.002)))
+    ex = MT5Exchange(fake)
+    cfg = Config(exchange="mt5", quote="USD", state_file=str(tmp_path / "s.json"), fee_pct=0, **SIZE).validate()
+    b = Broker(cfg, ex)
+    pos = b.buy("BTCUSD", 100.0, 1000.0, stop_pct=8.0, side=-1)
+    assert b.closed_on_server("BTCUSD") is None                     # ende i hapur
+    fake.open.clear()                                               # e mbylli stop-i në server te 95
+    fake.history_deals_get = lambda a, z, group=None: [
+        fake.NS(symbol="BTCUSD", entry=0, magic=MAGIC, time=a + 10, price=99.95),
+        fake.NS(symbol="BTCUSD", entry=1, magic=MAGIC, time=a + 20, price=95.0)]
+    px = b.closed_on_server("BTCUSD")
+    assert px == 95.0
+    n = len(fake.requests)
+    t = b.sell("BTCUSD", px, "u mbyll në server", send=False)
+    assert len(fake.requests) == n and not b.positions               # asnjë urdhër i ri
+    assert t["exit"] == 95.0 and t["pnl"] == pytest.approx(pos["qty"] * (pos["entry"] - 95.0))
+    # Pa historik: përdoret çmimi aktual; me lidhje të këputur nuk mbyllet asgjë.
+    b.buy("BTCUSD", 100.0, 1000.0, stop_pct=8.0, side=-1)
+    fake.open.clear()
+    fake.history_deals_get = lambda a, z, group=None: []
+    assert b.closed_on_server("BTCUSD") == pytest.approx(float(ex.fetch_ticker("BTCUSD")["last"]))
+    ex.has_position = lambda s: (_ for _ in ()).throw(RuntimeError("pa lidhje"))
+    assert b.closed_on_server("BTCUSD") is None

@@ -139,8 +139,8 @@ def _trade_chart(exchange, cfg, symbol, info, kind):
         return None
 
 
-def _sell(broker, cfg, sym, price, reason, actions, score=None):
-    t = broker.sell(sym, price, reason)
+def _sell(broker, cfg, sym, price, reason, actions, score=None, send=True):
+    t = broker.sell(sym, price, reason, send=send)
     actions.append(("SHIT", sym, t))
     if cfg.memory_file:
         try:
@@ -159,6 +159,10 @@ def run_cycle(exchange, broker, cfg) -> list:
     prices = {}
     for sym in list(broker.positions):
         price = prices[sym] = float(exchange.fetch_ticker(sym)["last"])
+        gone = broker.closed_on_server(sym)
+        if gone is not None:                       # MT5: e mbylli stop-i në server ose përdoruesi
+            _sell(broker, cfg, sym, gone, "u mbyll në server (stop-loss ose me dorë)", actions, send=False)
+            continue
         reason = broker.check_exit(sym, price)
         if reason:
             _sell(broker, cfg, sym, price, reason, actions)
