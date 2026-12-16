@@ -1913,3 +1913,16 @@ def test_mt5_position_closed_on_server_is_recorded(tmp_path):
     assert b.closed_on_server("BTCUSD") == pytest.approx(float(ex.fetch_ticker("BTCUSD")["last"]))
     ex.has_position = lambda s: (_ for _ in ()).throw(RuntimeError("pa lidhje"))
     assert b.closed_on_server("BTCUSD") is None
+
+
+def test_mt5_history_export(tmp_path):
+    import gzip
+
+    from crypto_bot.eksport import export
+    from crypto_bot.mt5 import MT5Exchange
+
+    df = candles(trend(400, 100, 0.002))
+    path = export(MT5Exchange(FakeMT5(df)), "BTCUSD", "30m", 300, tmp_path / "d")
+    lines = gzip.open(path, "rt").read().splitlines()
+    assert lines[0] == "time,open,high,low,close,volume" and len(lines) == 301
+    assert float(lines[-1].split(",")[4]) == pytest.approx(df["close"].iloc[-2])   # qiriri i hapur anashkalohet
