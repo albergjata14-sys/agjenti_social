@@ -1,7 +1,7 @@
 """Eksporton historikun e qirinjve nga terminali MT5 në skedarë CSV (vetëm lexim, asnjë urdhër).
 
 Përdorimi (në Windows, me MT5 të hapur; nuk e prek robotin që punon):
-    .venv\\Scripts\\python -m crypto_bot.eksport XAUUSD BTCUSD EURUSD --tf 30m --qirinj 60000
+    .venv\\Scripts\\python -m crypto_bot.eksport XAUUSD BTCUSD --tf 30m --qirinj 60000
 
 Skedarët shkojnë te `te_dhena_mt5/<SIMBOLI>_<tf>.csv.gz` me kolonat time (ms, ora e serverit), open, high, low,
 close, volume. Nëse terminali jep më pak qirinj, rrit "Max bars in chart" te Tools → Options → Charts.
