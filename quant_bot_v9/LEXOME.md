@@ -22,9 +22,9 @@ avantazhi është i hollë, prandaj mbetet në DEMO.
 ## Si instalohet (në dosjen e robotit Quant)
 1. Bëj kopje rezervë të dosjes (sidomos `bot_memory.db` dhe `telegram_config.json`).
 2. Kopjo këtu: `risk_engine_v8.py`, `quant_engine.py`, `app_desktop.py`, `app_streamlit.py`,
-   `test_risk_engine_v8.py`, `test_quant_engine_v9.py`, `start_quant.bat`.
+   `test_risk_engine_v8.py`, `test_quant_engine_v9.py`, `test_app_payload_v9.py`, `start_quant.bat`.
    MOS zëvendëso `bot_memory.db`, `telegram_config.json` dhe `telegram_notifier.py`.
-3. `python -m pytest -q` → 9 passed.
+3. `python -m pytest -q` → 10 passed.
 4. Nis me dy-klik te `start_quant.bat` (pa VS Code). Pozicioni i hapur ruhet dhe rikthehet nga memoria.
 
 ## Pa VS Code
