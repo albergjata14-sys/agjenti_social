@@ -20,6 +20,15 @@ def used_frames(base: float) -> dict:
     return {k: m for k, m in FRAMES.items() if m > base}
 
 
+def _trend(c: pd.Series, k: int, span: int):
+    """+1 kur çmimi është mbi EMA-n dhe EMA ngrihet, −1 kur është poshtë dhe EMA bie, ndryshe 0."""
+    ema = c.ewm(span=span, adjust=False, min_periods=span).mean()
+    rising, falling = ema > ema.shift(k), ema < ema.shift(k)
+    t = pd.Series(np.where((c > ema) & rising, 1, np.where((c < ema) & falling, -1, 0)), index=c.index)
+    t[ema.isna()] = 0
+    return t, ema
+
+
 def trends(df: pd.DataFrame, cfg) -> pd.DataFrame:
     """Për çdo interval: +1 (ngritje), −1 (rënie) ose 0 (i paqartë). Kolonat `t_1d`, `t_8h`, `t_4h`, `t_30m`."""
     c, base = df["close"], bar_minutes(df)
@@ -27,12 +36,7 @@ def trends(df: pd.DataFrame, cfg) -> pd.DataFrame:
     out.attrs["ema"] = {}
     for name, minutes in used_frames(base).items():
         k = max(1, int(round(minutes / base)))
-        span = cfg.mtf_ema * k
-        ema = c.ewm(span=span, adjust=False, min_periods=span).mean()
-        rising, falling = ema > ema.shift(k), ema < ema.shift(k)
-        out[f"t_{name}"] = np.where((c > ema) & rising, 1, np.where((c < ema) & falling, -1, 0))
-        out.loc[ema.isna(), f"t_{name}"] = 0
-        out.attrs["ema"][name] = ema
+        out[f"t_{name}"], out.attrs["ema"][name] = _trend(c, k, cfg.mtf_ema * k)
     return out
 
 
@@ -59,10 +63,24 @@ def mtf_signals(s: pd.DataFrame, cfg) -> dict:
     out["momentum"] = (c / c.shift(max(1, int(round(240 / bar_minutes(s))))) - 1) * 100     # lëvizja 4-orëshe
     out["buy"] = (up >= need) & (down == 0) & go_up
     out["short"] = (down >= need) & (up == 0) & go_down
-    exit_col = f"t_{cfg.mtf_exit}" if cfg.mtf_exit and f"t_{cfg.mtf_exit}" in t else None
-    out["sell"] = (t[exit_col] == -1) if exit_col else pd.Series(False, index=s.index)
-    out["cover"] = (t[exit_col] == 1) if exit_col else pd.Series(False, index=s.index)
+    ex = exit_trend(s, cfg, t)
+    out["sell"] = (ex == -1) if ex is not None else pd.Series(False, index=s.index)
+    out["cover"] = (ex == 1) if ex is not None else pd.Series(False, index=s.index)
     return out
+
+
+def exit_trend(s: pd.DataFrame, cfg, t: pd.DataFrame):
+    """Trendi i intervalit të daljes `mtf_exit`. Kur ai interval nuk numërohet te trendet e hyrjes (p.sh. 1h me
+    qirinj 30-minutësh), llogaritet më vete me të njëjtën formulë, pa ndikuar te numërimi i hyrjes."""
+    if not cfg.mtf_exit:
+        return None
+    if f"t_{cfg.mtf_exit}" in t:
+        return t[f"t_{cfg.mtf_exit}"]
+    minutes, base = MINUTES.get(cfg.mtf_exit), bar_minutes(s)
+    if not minutes or minutes < base:
+        return None
+    k = max(1, int(round(minutes / base)))
+    return _trend(s["close"], k, cfg.mtf_ema * k)[0]
 
 
 def warmup_bars(cfg) -> int:

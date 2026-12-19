@@ -88,6 +88,12 @@ FOCUS_CANDIDATES = [
     {"id": "f_mtf30_kufi_shkalle", "name": "Shumë-intervale 30m (filtri 6 ATR), fitimi kyçet me shkallë: 4R→2R, 6R→4R, 8R→6R",
      "overrides": {**_mtf("30m", 50, 3, "pullback", "4h", 2.5, 0.0), "mtf_max_gap_atr": 6.0,
                    "lock_steps": [[4.0, 2.0], [6.0, 4.0], [8.0, 6.0]]}},
+    # Ideja e përdoruesit (19 dhjetor): trendi 4h kthehet vonë dhe stopi kapet para tij; dalja me trendin 1h.
+    # BTC IC Markets 3 vjet, kosto reale ~0.01%: +128% (rënia 9%) kundrejt +113% (11%). Me kosto 0.04% më keq
+    # (+58% kundrejt +91%) sepse bën ~3 herë më shumë tregti; te ari dëmton (+104% kundrejt +144%). Vetëm BTC.
+    {"id": "f_mtf30_kufi_shkalle_1h", "name": "Si shkallë (4R→2R, 6R→4R, 8R→6R), por dalja kur kthehet trendi 1h",
+     "overrides": {**_mtf("30m", 50, 3, "pullback", "1h", 2.5, 0.0), "mtf_max_gap_atr": 6.0,
+                   "lock_steps": [[4.0, 2.0], [6.0, 4.0], [8.0, 6.0]]}},
     {"id": "f_momentum14", "name": "Momentum 14 ditë 4h, stop 2×ATR, lart dhe poshtë",
      "overrides": {"strategy": "momentum", "timeframe": "4h", "allow_short": True, "momentum_days": 14.0,
                    "momentum_min_pct": 1.0, "stop_loss_atr": 2.0, "take_profit_r": 0.0}},

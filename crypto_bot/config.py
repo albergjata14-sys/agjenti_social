@@ -173,8 +173,8 @@ class Config:
             raise ValueError("mtf_max_gap_atr >= 0")
         if self.mtf_ema < 2 or self.mtf_trigger_ema < 2 or self.mtf_min_align < 1:
             raise ValueError("mtf_ema, mtf_trigger_ema >= 2 dhe mtf_min_align >= 1")
-        if self.mtf_trigger not in ("pullback", "breakout") or self.mtf_exit not in ("", "30m", "4h", "8h", "1d"):
-            raise ValueError("mtf_trigger: pullback ose breakout; mtf_exit: 30m, 4h, 8h, 1d ose bosh")
+        if self.mtf_trigger not in ("pullback", "breakout") or self.mtf_exit not in ("", "30m", "1h", "4h", "8h", "1d"):
+            raise ValueError("mtf_trigger: pullback ose breakout; mtf_exit: 30m, 1h, 4h, 8h, 1d ose bosh")
         if self.breakout_entry < 2 or self.breakout_exit < 2 or self.trend_ema < 2:
             raise ValueError("breakout_entry, breakout_exit dhe trend_ema duhet të jenë >= 2")
         if self.stop_loss_atr < 0 or self.daily_trend_ema < 0 or self.max_consecutive_losses < 0:
