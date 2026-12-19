@@ -148,6 +148,8 @@ def main(argv=None):
         from .config import MT5_SYMBOLS
         cfg.symbols = list(dict.fromkeys(MT5_SYMBOLS.get(s, s) for s in cfg.symbols))
         cfg.fee_pct = max(cfg.fee_pct, 0.04)    # MT5 paguhet me spread (~0.04%), jo me komisionin 0.01% të MEXC
+        # Disa tregje njëherësh (p.sh. BTCUSD,XAUUSD): një pozicion për secilin, jo një gjithsej.
+        cfg.max_open_positions = max(cfg.max_open_positions, len(cfg.symbols))
     if a.komanda == "nis" and a.ekip:
         if a.live:
             raise ValueError("ekipi punon vetëm në simulim; nise pa --live")

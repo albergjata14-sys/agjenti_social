@@ -277,5 +277,7 @@ def trade_message(kind: str, symbol: str, info: dict, quote: str) -> str:
         what = "🟢 Roboti BLEU" if kind == "BLI" else "🔻 Roboti hapi SHORT"
         tp = f" | objektivi (TP) {_fmt(info['tp'])}" if info.get("tp") else " | fitimi i hapur"
         return f"{what} {_name(symbol)} @ {_fmt(info['entry'])} | stop-loss {_fmt(info['sl'])}{tp}"
+    if quote not in ("USD", "USDT", "USDC") and str(symbol).replace("/", "").endswith("USD"):
+        quote = "USD"      # MT5: fitimi i XAUUSD/BTCUSD llogaritet në dollarë, jo në monedhën e llogarisë (EUR)
     return (f"{'✅' if info['pnl'] > 0 else '❌'} Roboti mbylli {info.get('side', 'long')} {_name(symbol)} @ {_fmt(info['exit'])}: "
             f"{info['pnl']:+.2f} {quote} ({info['pnl_pct']:+.2f}%), {info['reason']}")
